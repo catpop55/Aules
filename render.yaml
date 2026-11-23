@@ -1,0 +1,37 @@
+# Configuración de Render ("Blueprint"). En Render: New → Blueprint → elige este repositorio.
+# Los valores marcados con "sync: false" son secretos: Render te los pedirá al crear el servicio
+# (cópialos de server/.env). Nunca se escriben aquí.
+services:
+  - type: web
+    name: agenda-aules
+    runtime: node
+    plan: free
+    region: ohio # la base de datos de Neon está en us-east-2 (Ohio): cuanto más cerca, más rápido
+    # --include=dev: con NODE_ENV=production npm se saltaría vite y prisma, que hacen falta para compilar.
+    # db:deploy aplica las migraciones pendientes de la BD (nunca borra datos).
+    buildCommand: npm --prefix server install --include=dev && npm --prefix client install --include=dev && npm run build && npm --prefix server run db:deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true # cada push a main vuelve a desplegar
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: AULES_BASE_URL
+        value: https://aules.edu.gva.es/fp
+      # --- Secretos (cópialos de server/.env) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: CRON_SECRET
+        sync: false

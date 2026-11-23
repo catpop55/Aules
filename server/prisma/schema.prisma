@@ -1,0 +1,153 @@
+// Esquema de base de datos (PostgreSQL).
+// Casi todas las tablas llevan userId: hoy hay un solo usuario, pero así la app
+// ya está preparada para compartirla con compañeros sin rehacer la BD.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum Source {
+  MOODLE_API
+  ICS
+  MANUAL
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String // bcrypt, nunca la contraseña en claro
+  createdAt    DateTime @default(now())
+
+  courses       Course[]
+  tasks         Task[]
+  exams         Exam[]
+  notifications Notification[]
+  syncLogs      SyncLog[]
+  credential    Credential?
+  settings      Settings?
+  pushSubs      PushSubscription[]
+}
+
+model Course {
+  id       Int     @id @default(autoincrement())
+  userId   Int
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moodleId Int? // id del curso en Moodle; null si es manual
+  name     String
+  color    String? // color de la asignatura (los oficiales del horario)
+  tasks    Task[]
+  exams    Exam[]
+
+  // Un mismo curso de Moodle no puede duplicarse para el mismo usuario.
+  @@unique([userId, moodleId])
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  userId      Int
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    Int?
+  course      Course?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  // Clave estable de Moodle ("assign:123", "event:456"). Evita duplicados al sincronizar.
+  moodleKey   String?
+  title       String
+  dueAt       DateTime? // se guarda en UTC; se muestra en Europe/Madrid
+  priority    Priority   @default(MEDIUM)
+  status      TaskStatus @default(PENDING)
+  submittedAt DateTime?
+  notes       String?
+  source      Source     @default(MANUAL)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([userId, moodleKey])
+  @@index([userId, status, dueAt])
+}
+
+model Exam {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId Int?
+  course   Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  startsAt DateTime
+  topics   String?
+  room     String?
+}
+
+// Garantiza "nunca mandar el mismo aviso dos veces" (se usa en la Fase 3).
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // "task-7d", "daily", ...
+  targetKey String // "task:12", "2026-11-06", ...
+  sentAt    DateTime @default(now())
+
+  @@unique([userId, kind, targetKey])
+}
+
+// Token de Aules CIFRADO (AES-256-GCM). La contraseña nunca se guarda.
+model Credential {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenEnc  String
+  moodleUid Int
+  updatedAt DateTime @updatedAt
+}
+
+model Settings {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminderDays   Int[]     @default([7, 3, 1, 0])
+  dailyDigestAt  String    @default("07:30")
+  sameDayAt      String    @default("08:00")
+  syncEveryHours Int       @default(3)
+  lastSyncAt     DateTime?
+}
+
+model SyncLog {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  at      DateTime @default(now())
+  method  String
+  created Int      @default(0)
+  updated Int      @default(0)
+  error   String?
+}
+
+// Un dispositivo/navegador suscrito a las notificaciones push (Web Push).
+// Puede haber varios por usuario (móvil, PC...). Si el navegador anula la suscripción,
+// el servicio de push responde 404/410 y la borramos.
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique // URL del servicio de push del navegador (Google, Mozilla, Apple...)
+  p256dh    String // clave pública del navegador para cifrar el mensaje
+  auth      String // secreto compartido de la suscripción
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
