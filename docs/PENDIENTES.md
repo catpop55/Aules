@@ -25,4 +25,4 @@ Lo que falta por hacer a mano. Marca cada paso con una `x` cuando lo termines.
 - [ ] **Comprobar que llega el primer recordatorio de verdad** cuando haya alguna entrega próxima (avisos 7, 3 y 1 días antes, el mismo día a las 8:00 y resumen a las 7:30).
 
 - [x] **Antes de subir el proyecto a GitHub**, comprobar que `server/.env` no se sube (`git status` no debe mostrarlo; `.gitignore` ya lo excluye). *Comprobado en el primer commit (2026-11-23).*
-- [ ] **El repositorio de GitHub debe ser PRIVADO**: `client/src/data/horario.js` contiene los correos de los profesores.
+- [x] **El repositorio de GitHub debe ser PRIVADO**: `client/src/data/horario.js` contiene los correos de los profesores. *Hecho: https://github.com/catpop55/Aules (privado), código subido el 2026-11-23.*
