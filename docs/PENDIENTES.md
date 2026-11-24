@@ -18,7 +18,12 @@ Lo que falta por hacer a mano. Marca cada paso con una `x` cuando lo termines.
 
 - [x] **Separar bases de datos**: rama `dev` de Neon para el PC (`server/.env`) y `production` solo para Render. *Hecho 2026-11-24.*
 
-- [ ] **Desplegar cuentas y grupos** (registro, horario por grupo): ya aplicada y probada en `dev`. Falta probar la interfaz con `npm run dev` y subir a GitHub: Render aplicará la migración en producción él solo.
+- [x] **Desplegar cuentas y grupos** (registro, horario por grupo, nuevo diseño): subido a GitHub el 2026-11-24; Render aplica las migraciones en producción al desplegar.
+
+- [ ] **Comprobar el despliegue**: en Render el servicio vuelve a **Live**, y en la web publicada se puede entrar, ver la escultura de la semana y el horario.
+
+- [ ] **Corregir el email de tu cuenta en producción** (era `cata_28_55` por errata). En Neon → rama *production* → SQL Editor:
+  `UPDATE "User" SET email = 'cata_18_55@hotmail.com' WHERE email = 'cata_28_55@hotmail.com';`
 
 - [ ] **Añadir los horarios de los demás grupos**: 👤 Mi cuenta → *Gestionar grupos y horarios* → *Nuevo grupo* (o *Duplicar* uno parecido). Para nombrar a otro administrador: `npm run user:admin`.
 
