@@ -6,4 +6,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: { proxy: { '/api': 'http://localhost:3000' } },
+  // three.js (fondos 3D) va en su propio trozo, que solo se descarga en Acceso y Hoy: es grande a propósito.
+  build: { chunkSizeWarningLimit: 600 },
 });

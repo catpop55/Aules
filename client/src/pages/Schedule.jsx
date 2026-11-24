@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { DIAS, FRANJAS, TITULO } from '../data/horario.js';
-import {
-  BLOQUES, HORAS_CONVALIDADAS, PROFESORADO_TABLA, TOTAL_LECTIVAS,
-  FILA_PRIMERA_FRANJA, ahoraMadrid, bloquesDelDia, colorTexto, diaPorDefecto, estaEnCurso,
-} from '../horario.js';
+import { Link } from 'react-router-dom';
+import { DIAS, FILA_PRIMERA_FRANJA, ahoraMadrid, colorTexto, diaPorDefecto, estaEnCurso } from '../horario.js';
+import { useHorario } from '../useHorario.js';
+import { School, Clock, UserRound, Mail, Users } from 'lucide-react';
 
 // La hora actual se refresca cada 30 s para mover la marca "Ahora".
 function useAhora() {
@@ -24,20 +23,40 @@ function Correo({ correo, prefijo = '' }) {
 }
 
 export default function Schedule() {
+  const horario = useHorario();
+  return (
+    <>
+      <header><h1>Horario</h1></header>
+      {horario.cargando && <p className="centro">Cargando…</p>}
+      {horario.error && <p className="error">{horario.error}</p>}
+      {horario.grupo === null && (
+        <p className="centro vacio">
+          <School size={30} className="ico" aria-hidden="true" /><br />Aún no has elegido tu grupo.<br />
+          <Link to="/cuenta" className="boton">Elegir grupo</Link>
+        </p>
+      )}
+      {horario.h && <VistaHorario h={horario.h} titulo={horario.grupo.nombre} />}
+    </>
+  );
+}
+
+// El horario completo de un grupo (cuadrícula + profesorado). También lo usa la vista previa del editor.
+export function VistaHorario({ h, titulo }) {
   const ahora = useAhora();
   const [abierto, setAbierto] = useState(null); // key del bloque con el detalle abierto
   const [dia, setDia] = useState(() => diaPorDefecto());
   const alternar = (key) => setAbierto((k) => (k === key ? null : key));
 
   // Filas de la rejilla generadas desde los datos: el descanso es más bajo.
+  const FRANJAS = h.franjas;
   const filas = `auto ${FRANJAS.map((f) => (f.descanso ? '34px' : 'minmax(76px, auto)')).join(' ')}`;
+
+  if (!h.bloques.length) return <p className="centro">Este horario todavía no tiene clases.</p>;
 
   return (
     <>
-      <header><h1>Horario</h1></header>
-
       <section className="horario-card">
-        <h2 className="horario-titulo">{TITULO}</h2>
+        <h2 className="horario-titulo">{titulo}</h2>
 
         {/* ---------- Escritorio / tablet: cuadrícula completa ---------- */}
         <div className="rejilla" style={{ gridTemplateRows: filas }}>
@@ -57,7 +76,7 @@ export default function Schedule() {
             </div>
           )))}
 
-          {BLOQUES.map((b) => (
+          {h.bloques.map((b) => (
             <Bloque
               key={b.key}
               b={b}
@@ -87,16 +106,16 @@ export default function Schedule() {
             ))}
           </div>
           <h3 className="nombre-dia">{DIAS[dia].nombre}</h3>
-          <ListaDia dia={dia} ahora={ahora} abierto={abierto} alternar={alternar} />
+          <ListaDia h={h} dia={dia} ahora={ahora} abierto={abierto} alternar={alternar} />
         </div>
 
         <p className="lectivas">
-          Lectives: <strong>{TOTAL_LECTIVAS}</strong>
-          {HORAS_CONVALIDADAS > 0 && <span> · {HORAS_CONVALIDADAS} convalidadas</span>}
+          Lectives: <strong>{h.totalLectivas}</strong>
+          {h.horasConvalidadas > 0 && <span> · {h.horasConvalidadas} convalidadas</span>}
         </p>
       </section>
 
-      <TablaProfesorado />
+      {h.profesoradoTabla.length > 0 && <TablaProfesorado h={h} />}
     </>
   );
 }
@@ -128,9 +147,9 @@ function Bloque({ b, enCurso, abierto, onToggle, style, clasePop = '', conHora =
 
       <div className={`pop ${clasePop}`} onClick={(e) => e.stopPropagation()}>
         <strong>{a.completo}</strong>
-        <span>🕑 {b.inicio} – {b.fin} ({b.horas} {b.horas === 1 ? 'hora' : 'horas'})</span>
-        <span>👤 {p.nombre}</span>
-        {p.correo && <Correo correo={p.correo} prefijo="✉️ " />}
+        <span className="con-ico"><Clock size={14} className="ico" aria-hidden="true" /> {b.inicio} – {b.fin} ({b.horas} {b.horas === 1 ? 'hora' : 'horas'})</span>
+        <span className="con-ico"><UserRound size={14} className="ico" aria-hidden="true" /> {p.nombre}</span>
+        {p.correo && <Correo correo={p.correo} prefijo={<><Mail size={14} className="ico" aria-hidden="true" /> </>} />}
         {conv && <span className="pop-conv">Asignatura convalidada: no tienes que asistir.</span>}
       </div>
     </div>
@@ -138,10 +157,10 @@ function Bloque({ b, enCurso, abierto, onToggle, style, clasePop = '', conHora =
 }
 
 // Lista de un día para el móvil: recorre las franjas en orden y pinta cada bloque una vez.
-function ListaDia({ dia, ahora, abierto, alternar }) {
-  const bloques = bloquesDelDia(dia);
+function ListaDia({ h, dia, ahora, abierto, alternar }) {
+  const bloques = h.bloquesDelDia(dia);
   const filas = [];
-  FRANJAS.forEach((f, i) => {
+  h.franjas.forEach((f, i) => {
     if (f.descanso) {
       filas.push(<div key={f.id} className="esplai esplai-movil"><span className="esplai-hora">{f.inicio} – {f.fin}</span><span>{f.texto}</span></div>);
       return;
@@ -158,18 +177,18 @@ function ListaDia({ dia, ahora, abierto, alternar }) {
 }
 
 // Tabla de profesorado: en escritorio, tabla con celdas combinadas; en móvil, tarjetas.
-function TablaProfesorado() {
+function TablaProfesorado({ h }) {
   return (
     <section className="profes-seccion">
-      <h2>👩‍🏫 Profesorado</h2>
+      <h2><Users size={18} className="ico" aria-hidden="true" /> Profesorado</h2>
 
       <table className="profes">
         <thead>
           <tr><th>Total períodos</th><th>Profesorado</th><th>Correo electrónico</th><th>Asignatura</th></tr>
         </thead>
         <tbody>
-          <tr className="fila-total"><td colSpan={4}>Total períodos: <strong>{TOTAL_LECTIVAS}</strong></td></tr>
-          {PROFESORADO_TABLA.map((p) => p.asignaturas.map((a, i) => (
+          <tr className="fila-total"><td colSpan={4}>Total períodos: <strong>{h.totalLectivas}</strong></td></tr>
+          {h.profesoradoTabla.map((p) => p.asignaturas.map((a, i) => (
             <tr key={`${p.codigo}-${a.id}`} className={i === 0 ? 'primera' : ''}>
               <td className="num">{a.horas}</td>
               {i === 0 && <td rowSpan={p.asignaturas.length} className="profe">{p.codigo} ({mayus(p.nombre)})</td>}
@@ -185,14 +204,14 @@ function TablaProfesorado() {
       </table>
 
       <div className="profes-tarjetas">
-        <p className="sub">Total períodos: <strong>{TOTAL_LECTIVAS}</strong></p>
-        {PROFESORADO_TABLA.map((p) => (
+        <p className="sub">Total períodos: <strong>{h.totalLectivas}</strong></p>
+        {h.profesoradoTabla.map((p) => (
           <article key={p.codigo} className="tarjeta-profe">
             <header>
               <span className="codigo">{p.codigo}</span>
               <strong>{p.nombre}</strong>
             </header>
-            {p.correo && <span className="correo"><Correo correo={p.correo} prefijo="✉️ " /></span>}
+            {p.correo && <span className="correo"><Correo correo={p.correo} prefijo={<><Mail size={14} className="ico" aria-hidden="true" /> </>} /></span>}
             <ul>
               {p.asignaturas.map((a) => (
                 <li key={a.id} className={`asig ${a.convalidada ? 'convalidada' : ''}`} style={a.convalidada ? undefined : { '--fondo': a.color, '--tinta': colorTexto(a.color) }}>

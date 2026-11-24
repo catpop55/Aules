@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { cuentaAtras, formatoFecha, isoALocal, localAISO } from '../fechas.js';
 import { colorCurso } from '../colores.js';
+import { GraduationCap } from 'lucide-react';
 
 // Un examen con cuenta atrás. Toca para editarlo o borrarlo.
 export default function ExamItem({ exam, courses, onChange, onDelete, pasado = false }) {
@@ -21,7 +22,7 @@ export default function ExamItem({ exam, courses, onChange, onDelete, pasado = f
     <li className={`tarea examen ${pasado ? 'hecha' : ''}`} style={{ '--c': colorCurso(exam.course) }}>
       <div className="fila">
         <button className="texto" onClick={() => setAbierto(!abierto)}>
-          <strong>📝 Examen</strong>
+          <strong className="con-ico"><GraduationCap size={16} className="ico" aria-hidden="true" /> Examen</strong>
           <span className="curso">{exam.course?.name ?? 'Sin asignatura'}</span>
           <small>
             {formatoFecha(exam.startsAt)}

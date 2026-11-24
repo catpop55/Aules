@@ -8,6 +8,7 @@
     "start": "npm --prefix server run start",
     "db:migrate": "npm --prefix server run db:migrate",
     "user:create": "npm --prefix server run user:create",
+    "user:admin": "npm --prefix server run user:admin",
     "aules:login": "npm --prefix server run aules:login",
     "sync": "npm --prefix server run sync",
     "push:keys": "npm --prefix server run push:keys",

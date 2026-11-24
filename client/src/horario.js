@@ -1,78 +1,73 @@
-// Cálculos del horario a partir de src/data/horario.js. Aquí no hay datos escritos a mano.
-import { ASIGNATURAS, DIAS, FRANJAS, HORARIO, LECTIVAS_OFICIALES, PROFESORADO } from './data/horario.js';
+// Cálculos del horario de un grupo. Los datos vienen del servidor (GET /api/horario):
+// { franjas, profesorado, asignaturas, horario }. Aquí no hay datos escritos a mano.
 import { claveDia, formatoHora, indiceSemana } from './fechas.js';
 
-const indiceFranja = (id) => FRANJAS.findIndex((f) => f.id === id);
-// Filas de la rejilla CSS: 1 = días, 2.. = franjas (en el mismo orden que FRANJAS).
+// Lunes = 0 ... Viernes = 4 (mismo criterio que el resto de la app)
+export const DIAS = [
+  { id: 0, inicial: 'L', nombre: 'Dilluns' },
+  { id: 1, inicial: 'M', nombre: 'Dimarts' },
+  { id: 2, inicial: 'X', nombre: 'Dimecres' },
+  { id: 3, inicial: 'J', nombre: 'Dijous' },
+  { id: 4, inicial: 'V', nombre: 'Divendres' },
+];
+
+// Filas de la rejilla CSS: 1 = días, 2.. = franjas (en el mismo orden que las franjas).
 export const FILA_PRIMERA_FRANJA = 2;
 
-// ---------- Bloques (lo que se pinta en la cuadrícula) ----------
-export const BLOQUES = HORARIO.map((b, i) => {
-  const ini = indiceFranja(b.desde);
-  const fin = indiceFranja(b.hasta);
-  const franjas = FRANJAS.slice(ini, fin + 1);
-  const asignatura = ASIGNATURAS[b.asignatura];
-  return {
-    key: `${b.dia}-${b.asignatura}-${i}`,
-    ...b,
-    asignatura,
-    idAsignatura: b.asignatura,
-    profesor: { codigo: asignatura?.profesor, ...PROFESORADO[asignatura?.profesor] },
-    inicio: FRANJAS[ini]?.inicio,
-    fin: FRANJAS[fin]?.fin,
-    horas: franjas.filter((f) => !f.descanso).length, // horas lectivas = franjas no-descanso
-    filaInicio: FILA_PRIMERA_FRANJA + ini,
-    filaFin: FILA_PRIMERA_FRANJA + fin + 1, // grid-row-end es exclusivo
-    _franjas: franjas,
-    _ini: ini,
-    _fin: fin,
-  };
-});
+// Convierte los datos del grupo en todo lo que pintan las pantallas. `convalidadas` son las
+// asignaturas que ESTE alumno tiene convalidadas (se ven en gris y nunca se marcan como "Ahora").
+export function construirHorario(datos, convalidadas = []) {
+  const { franjas = [], profesorado = {}, horario = [] } = datos ?? {};
+  const asignaturas = Object.fromEntries(Object.entries(datos?.asignaturas ?? {})
+    .map(([id, a]) => [id, { ...a, convalidada: convalidadas.includes(id) }]));
+  const indiceFranja = (id) => franjas.findIndex((f) => f.id === id);
 
-// ---------- Totales (calculados, nunca escritos a mano) ----------
-export const HORAS_POR_ASIGNATURA = BLOQUES.reduce((acc, b) => {
-  acc[b.idAsignatura] = (acc[b.idAsignatura] ?? 0) + b.horas;
-  return acc;
-}, {});
-export const TOTAL_LECTIVAS = Object.values(HORAS_POR_ASIGNATURA).reduce((s, n) => s + n, 0);
-export const HORAS_CONVALIDADAS = Object.entries(HORAS_POR_ASIGNATURA)
-  .filter(([id]) => ASIGNATURAS[id]?.convalidada)
-  .reduce((s, [, n]) => s + n, 0);
+  // ---------- Bloques (lo que se pinta en la cuadrícula) ----------
+  const bloques = horario.map((b, i) => {
+    const ini = indiceFranja(b.desde);
+    const fin = indiceFranja(b.hasta);
+    const lista = franjas.slice(ini, fin + 1);
+    const asignatura = asignaturas[b.asignatura];
+    return {
+      key: `${b.dia}-${b.asignatura}-${i}`,
+      ...b,
+      asignatura,
+      idAsignatura: b.asignatura,
+      profesor: { codigo: asignatura?.profesor, ...profesorado[asignatura?.profesor] },
+      inicio: franjas[ini]?.inicio,
+      fin: franjas[fin]?.fin,
+      horas: lista.filter((f) => !f.descanso).length, // horas lectivas = franjas no-descanso
+      filaInicio: FILA_PRIMERA_FRANJA + ini,
+      filaFin: FILA_PRIMERA_FRANJA + fin + 1, // grid-row-end es exclusivo
+      _ini: ini,
+      _fin: fin,
+    };
+  }).filter((b) => b.asignatura && b._ini >= 0 && b._fin >= 0); // el servidor ya valida; por si acaso
 
-// ---------- Tabla de profesorado ----------
-// Un grupo por profesor (orden alfabético de código); dentro, una fila por asignatura con sus horas.
-export const PROFESORADO_TABLA = Object.keys(PROFESORADO).sort().map((codigo) => ({
-  codigo,
-  ...PROFESORADO[codigo],
-  asignaturas: Object.keys(ASIGNATURAS)
-    .filter((id) => ASIGNATURAS[id].profesor === codigo)
-    .map((id) => ({ id, ...ASIGNATURAS[id], horas: HORAS_POR_ASIGNATURA[id] ?? 0 })),
-}));
+  // ---------- Totales (calculados, nunca escritos a mano) ----------
+  const horasPorAsignatura = bloques.reduce((acc, b) => {
+    acc[b.idAsignatura] = (acc[b.idAsignatura] ?? 0) + b.horas;
+    return acc;
+  }, {});
+  const totalLectivas = Object.values(horasPorAsignatura).reduce((s, n) => s + n, 0);
+  const horasConvalidadas = Object.entries(horasPorAsignatura)
+    .filter(([id]) => asignaturas[id]?.convalidada)
+    .reduce((s, [, n]) => s + n, 0);
 
-// ---------- Comprobaciones de coherencia (avisan en consola, no corrigen nada) ----------
-export function comprobarHorario() {
-  const problemas = [];
-  for (const b of BLOQUES) {
-    if (!b.asignatura) problemas.push(`Bloque ${b.key}: asignatura "${b.idAsignatura}" no existe`);
-    if (b._ini < 0 || b._fin < 0 || b._fin < b._ini) problemas.push(`Bloque ${b.key}: franjas ${b.desde}–${b.hasta} no válidas`);
-    if (b._franjas.some((f) => f.descanso)) problemas.push(`Bloque ${b.key}: cruza el descanso`);
-    if (b.asignatura && !PROFESORADO[b.asignatura.profesor]) problemas.push(`Bloque ${b.key}: profesor "${b.asignatura.profesor}" no existe`);
-  }
-  // Dos bloques no pueden ocupar la misma franja el mismo día.
-  for (const d of DIAS) {
-    const ocupadas = {};
-    for (const b of BLOQUES.filter((x) => x.dia === d.id)) {
-      for (const f of b._franjas) {
-        if (ocupadas[f.id]) problemas.push(`${d.nombre} ${f.id}: solapan ${ocupadas[f.id]} y ${b.idAsignatura}`);
-        ocupadas[f.id] = b.idAsignatura;
-      }
-    }
-  }
-  if (TOTAL_LECTIVAS !== LECTIVAS_OFICIALES) problemas.push(`Total calculado ${TOTAL_LECTIVAS} ≠ oficial ${LECTIVAS_OFICIALES}`);
-  return problemas;
+  // ---------- Tabla de profesorado ----------
+  // Un grupo por profesor (orden alfabético de código); dentro, una fila por asignatura con sus horas.
+  const profesoradoTabla = Object.keys(profesorado).sort().map((codigo) => ({
+    codigo,
+    ...profesorado[codigo],
+    asignaturas: Object.keys(asignaturas)
+      .filter((id) => asignaturas[id].profesor === codigo)
+      .map((id) => ({ id, ...asignaturas[id], horas: horasPorAsignatura[id] ?? 0 })),
+  })).filter((p) => p.asignaturas.length);
+
+  const bloquesDelDia = (dia) => bloques.filter((b) => b.dia === dia).sort((a, b) => a._ini - b._ini);
+
+  return { franjas, asignaturas, bloques, totalLectivas, horasConvalidadas, profesoradoTabla, bloquesDelDia };
 }
-const problemas = comprobarHorario();
-if (problemas.length) console.warn('⚠️ Incoherencias en el horario:\n' + problemas.join('\n'));
 
 // ---------- Tiempo real (Europe/Madrid) ----------
 export function ahoraMadrid(fecha = new Date()) {
@@ -82,8 +77,6 @@ export function ahoraMadrid(fecha = new Date()) {
 // Comparar "HH:MM" como texto funciona porque siempre tienen 5 caracteres.
 export const estaEnCurso = (b, ahora) =>
   !b.asignatura?.convalidada && b.dia === ahora.dia && ahora.hora >= b.inicio && ahora.hora < b.fin;
-
-export const bloquesDelDia = (dia) => BLOQUES.filter((b) => b.dia === dia).sort((a, b) => a._ini - b._ini);
 
 // Día que se abre por defecto en el móvil: hoy, o el lunes si es fin de semana.
 export const diaPorDefecto = (ahora = ahoraMadrid()) => (ahora.dia <= 4 ? ahora.dia : 0);

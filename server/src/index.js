@@ -14,6 +14,8 @@ import { router as examsRouter } from './routes/exams.js';
 import { router as calendarRouter } from './routes/calendar.js';
 import { router as pushRouter } from './routes/push.js';
 import { router as cronRouter } from './routes/cron.js';
+import { router as accountRouter } from './routes/account.js';
+import { router as groupsRouter, publico as gruposPublicos } from './routes/groups.js';
 
 const app = express();
 app.set('trust proxy', 1); // detrás del proxy de Render: así req.ip y las cookies "secure" funcionan bien
@@ -24,8 +26,9 @@ app.use(cookieParser());
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
 app.use('/api/cron', cronRouter); // protegido con x-cron-secret, no con sesión
-// Todo lo que cuelgue de /api y no sea login/health/cron exige sesión.
-app.use('/api', requireAuth, tasksRouter, todayRouter, syncRouter, examsRouter, calendarRouter, pushRouter);
+app.use('/api', gruposPublicos); // lista de grupos para el formulario de registro
+// Todo lo que cuelgue de /api y no sea login/registro/health/cron/grupos exige sesión.
+app.use('/api', requireAuth, tasksRouter, todayRouter, syncRouter, examsRouter, calendarRouter, pushRouter, accountRouter, groupsRouter);
 
 // En producción el mismo servidor sirve la web (client/dist): un solo servicio, sin CORS.
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');

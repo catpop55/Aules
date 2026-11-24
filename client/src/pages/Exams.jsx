@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ExamItem from '../components/ExamItem.jsx';
 import { localAISO } from '../fechas.js';
+import { Plus } from 'lucide-react';
 
 export default function Exams() {
   const [examenes, setExamenes] = useState([]);
@@ -38,7 +39,7 @@ export default function Exams() {
     <>
       <header>
         <h1>Exámenes</h1>
-        <button onClick={() => setNuevo(!nuevo)}>{nuevo ? 'Cancelar' : '➕ Nuevo'}</button>
+        <button onClick={() => setNuevo(!nuevo)}>{nuevo ? 'Cancelar' : <><Plus size={16} aria-hidden="true" /> Nuevo</>}</button>
       </header>
 
       {nuevo && (

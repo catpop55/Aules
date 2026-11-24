@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { activarPush, desactivarPush, estadoPush, refrescarSuscripcion, soportePush } from '../push.js';
+import { Bell } from 'lucide-react';
 
 const CLAVE_DESCARTE = 'avisos-descartado';
 const leerDescarte = () => { try { return localStorage.getItem(CLAVE_DESCARTE) === '1'; } catch { return false; } };
@@ -27,15 +28,15 @@ export default function AvisosPush({ abierto, onCerrar }) {
       await accion();
       setMsg(ok);
     } catch (e) {
-      setMsg(`❌ ${e.message}`);
+      setMsg(`✕ ${e.message}`);
     } finally {
       setEstado(await estadoPush().catch(() => estado));
       setOcupado(false);
     }
   }
-  const activar = () => ejecutar(activarPush, '✅ Avisos activados en este dispositivo.');
+  const activar = () => ejecutar(activarPush, '✓ Avisos activados en este dispositivo.');
   const desactivar = () => ejecutar(desactivarPush, 'Avisos desactivados en este dispositivo.');
-  const probar = () => ejecutar(api.pushPrueba, '📨 Enviada. Debería llegarte en unos segundos.');
+  const probar = () => ejecutar(api.pushPrueba, '✓ Enviada. Debería llegarte en unos segundos.');
 
   if (!estado) return null;
 
@@ -44,7 +45,7 @@ export default function AvisosPush({ abierto, onCerrar }) {
     if (estado.suscrito || descartado || soporte === 'no' || estado.permiso === 'denied') return null;
     return (
       <section className="aviso avisos">
-        <p><strong>🔔 ¿Te avisamos de las entregas?</strong><br />
+        <p><strong className="con-ico"><Bell size={16} className="ico" aria-hidden="true" /> ¿Te avisamos de las entregas?</strong><br />
           Recibe un aviso antes de cada entrega y examen, aunque no abras la app.</p>
         {soporte === 'ios-instalar' && <InstruccionesIOS />}
         <div className="botones">
@@ -60,7 +61,7 @@ export default function AvisosPush({ abierto, onCerrar }) {
   return (
     <section className="aviso avisos">
       <div className="avisos-cab">
-        <strong>🔔 Avisos</strong>
+        <strong className="con-ico"><Bell size={16} className="ico" aria-hidden="true" /> Avisos</strong>
         <button className="cerrar" onClick={onCerrar} aria-label="Cerrar">✕</button>
       </div>
       {soporte === 'no' && <p>Este navegador no admite notificaciones push. Prueba con Chrome, Edge, Firefox o Safari.</p>}
@@ -80,7 +81,7 @@ export default function AvisosPush({ abierto, onCerrar }) {
       )}
       {soporte === 'ok' && estado.suscrito && (
         <>
-          <p>✅ Activados en este dispositivo. Avisos 7, 3 y 1 días antes, el mismo día a las 8:00 y resumen a las 7:30.</p>
+          <p>✓ Activados en este dispositivo. Avisos 7, 3 y 1 días antes, el mismo día a las 8:00 y resumen a las 7:30.</p>
           <div className="botones">
             <button onClick={probar} disabled={ocupado}>Enviar prueba</button>
             <button className="peligro" onClick={desactivar} disabled={ocupado}>Desactivar</button>

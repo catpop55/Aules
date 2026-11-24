@@ -8,6 +8,10 @@ import Calendar from './pages/Calendar.jsx';
 import Exams from './pages/Exams.jsx';
 import Deliveries from './pages/Deliveries.jsx';
 import Schedule from './pages/Schedule.jsx';
+import Account from './pages/Account.jsx';
+import AdminGroups from './pages/AdminGroups.jsx';
+import { recargarHorario } from './useHorario.js';
+import { Sun, CalendarDays, ListChecks, GraduationCap, Package, Clock } from 'lucide-react';
 
 export default function App() {
   // undefined = comprobando sesión · null = sin sesión · objeto = con sesión
@@ -20,28 +24,35 @@ export default function App() {
     return () => window.removeEventListener('sesion-caducada', alCaducar);
   }, []);
 
+  // Al entrar o salir cambia el usuario: el horario en memoria era del anterior.
+  const entrar = (u) => { recargarHorario(); setUser(u); };
+  const salir = () => api.logout().finally(() => entrar(null));
+
   if (user === undefined) return <p className="centro">Cargando…</p>;
-  if (user === null) return <Login onLogin={setUser} />;
+  if (user === null) return <Login onLogin={entrar} />;
 
   return (
     <div className="app">
       <main>
         <Routes>
-          <Route path="/" element={<Today onLogout={() => api.logout().then(() => setUser(null))} />} />
+          <Route path="/" element={<Today user={user} />} />
           <Route path="/calendario" element={<Calendar />} />
           <Route path="/tareas" element={<Tasks />} />
           <Route path="/examenes" element={<Exams />} />
           <Route path="/entregas" element={<Deliveries />} />
           <Route path="/horario" element={<Schedule />} />
+          <Route path="/cuenta" element={<Account user={user} setUser={entrar} onLogout={salir} />} />
+          {user.role === 'ADMIN' && <Route path="/admin/grupos" element={<AdminGroups />} />}
+          <Route path="*" element={<Today user={user} />} />
         </Routes>
       </main>
       <nav className="tabs">
-        <NavLink to="/" end>📅<small>Hoy</small></NavLink>
-        <NavLink to="/calendario">🗓️<small>Calendario</small></NavLink>
-        <NavLink to="/tareas">✅<small>Tareas</small></NavLink>
-        <NavLink to="/examenes">📝<small>Exámenes</small></NavLink>
-        <NavLink to="/entregas">📦<small>Entregas</small></NavLink>
-        <NavLink to="/horario">🕐<small>Horario</small></NavLink>
+        <NavLink to="/" end><Sun size={22} className="ico" aria-hidden="true" /><small>Hoy</small></NavLink>
+        <NavLink to="/calendario"><CalendarDays size={22} className="ico" aria-hidden="true" /><small>Calendario</small></NavLink>
+        <NavLink to="/tareas"><ListChecks size={22} className="ico" aria-hidden="true" /><small>Tareas</small></NavLink>
+        <NavLink to="/examenes"><GraduationCap size={22} className="ico" aria-hidden="true" /><small>Exámenes</small></NavLink>
+        <NavLink to="/entregas"><Package size={22} className="ico" aria-hidden="true" /><small>Entregas</small></NavLink>
+        <NavLink to="/horario"><Clock size={22} className="ico" aria-hidden="true" /><small>Horario</small></NavLink>
       </nav>
     </div>
   );

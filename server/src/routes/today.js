@@ -15,7 +15,7 @@ router.get('/today', async (req, res) => {
   const desde = new Date(ahora.getTime() - 30 * DIA);
   const curso = { select: { id: true, name: true, color: true } };
 
-  const [tareas, examenes] = await Promise.all([
+  const [tareas, examenes, vencidasTotal] = await Promise.all([
     prisma.task.findMany({
       where: { userId: req.userId, status: { not: 'SUBMITTED' }, dueAt: { gte: desde, lt: finSemana } },
       include: { course: curso },
@@ -26,11 +26,14 @@ router.get('/today', async (req, res) => {
       include: { course: curso },
       orderBy: { startsAt: 'asc' },
     }),
+    // Todas las vencidas (sin el límite de 30 días), para el contador que lleva a Tareas > Vencidas.
+    prisma.task.count({ where: { userId: req.userId, status: { not: 'SUBMITTED' }, dueAt: { lt: ahora } } }),
   ]);
 
   res.json({
     ahora,
     vencidas: tareas.filter((t) => t.dueAt < ahora),
+    vencidasTotal,
     hoy: tareas.filter((t) => t.dueAt >= ahora && t.dueAt < finHoy),
     proximas: tareas.filter((t) => t.dueAt >= finHoy),
     examenes,

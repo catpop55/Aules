@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { formatoFecha, isoALocal, localAISO, relativo } from '../fechas.js';
+import { formatoFecha, isoALocal, localAISO, relativo, retraso } from '../fechas.js';
 import { colorCurso } from '../colores.js';
+import { CloudDownload } from 'lucide-react';
 
 const PRIORIDAD = { LOW: 'Baja', MEDIUM: 'Media', HIGH: 'Alta' };
 const ESTADO = { PENDING: 'Pendiente', IN_PROGRESS: 'En progreso', SUBMITTED: 'Entregada' };
@@ -46,7 +47,14 @@ export default function TaskItem({ task, courses, onChange, onDelete }) {
         <button className="texto" onClick={() => setAbierta(!abierta)}>
           <strong>{task.title}</strong>
           <span className="curso">{task.course?.name ?? 'Sin asignatura'}</span>
-          {task.dueAt && <small>{formatoFecha(task.dueAt)} · {relativo(task.dueAt)}</small>}
+          {hecha && task.submittedAt ? (
+            <small>
+              Entregada {formatoFecha(task.submittedAt)}
+              {task.dueAt && (retraso(task.dueAt, task.submittedAt)
+                ? <span className="puntual tarde"> · {retraso(task.dueAt, task.submittedAt)} tarde</span>
+                : <span className="puntual"> · a tiempo</span>)}
+            </small>
+          ) : task.dueAt && <small>{formatoFecha(task.dueAt)} · {relativo(task.dueAt)}</small>}
         </button>
         {task.priority === 'HIGH' && <span className="chip alta">Alta</span>}
       </div>
@@ -76,7 +84,7 @@ export default function TaskItem({ task, courses, onChange, onDelete }) {
             </select>
           </label>
           <label>Notas<textarea defaultValue={task.notes ?? ''} rows={3} onBlur={(e) => e.target.value !== (task.notes ?? '') && guardar({ notes: e.target.value || null })} /></label>
-          {!manual && <small>📥 Importada de Aules: título, fecha y asignatura se actualizan solos.</small>}
+          {!manual && <small className="con-ico"><CloudDownload size={14} className="ico" aria-hidden="true" /> Importada de Aules: título, fecha y asignatura se actualizan solos.</small>}
           {manual && <button className="peligro" onClick={borrar}>Borrar tarea</button>}
           {error && <p className="error">{error}</p>}
         </div>

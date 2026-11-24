@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { colorCurso } from '../colores.js';
+import { GraduationCap } from 'lucide-react';
 import {
   claveDia, etiquetaDia, formatoHora, indiceSemana, inicioSemana, mismoMes,
   nombreMes, numeroDia, primeroDeMes, sumarDias,
@@ -92,7 +93,7 @@ export default function Calendar() {
       )}
 
       {modo === 'semana' && dias.map((d) => <Lista key={d} clave={d} items={porDia[d] ?? []} ahora={ahora} resaltar={d === hoy} />)}
-      <p className="sub">Colores: 🔴 examen · 🟣 tarea · 🟠 vencida · ⚪ entregada</p>
+      <p className="sub leyenda"><i className="p-examen" /> examen <i className="p-tarea" /> tarea <i className="p-vencida" /> vencida <i className="p-hecha" /> entregada</p>
     </>
   );
 }
@@ -104,7 +105,7 @@ function Lista({ clave, items, ahora, resaltar }) {
       {!items.length && <p className="sub">Nada este día.</p>}
       <ul>
         {items.map((it, i) => it.tipo === 'examen' ? (
-          <li key={`x${i}`} className="tarea examen" style={{ '--c': colorCurso(it.x.course) }}><div className="texto"><strong>📝 Examen</strong><span className="curso">{it.x.course?.name ?? 'Sin asignatura'}</span><small>{formatoHora(it.fecha)}{it.x.room && ` · Aula ${it.x.room}`}</small></div></li>
+          <li key={`x${i}`} className="tarea examen" style={{ '--c': colorCurso(it.x.course) }}><div className="texto"><strong className="con-ico"><GraduationCap size={16} className="ico" aria-hidden="true" /> Examen</strong><span className="curso">{it.x.course?.name ?? 'Sin asignatura'}</span><small>{formatoHora(it.fecha)}{it.x.room && ` · Aula ${it.x.room}`}</small></div></li>
         ) : (
           <li key={`t${i}`} className={`tarea ${it.t.status === 'SUBMITTED' ? 'hecha' : it.fecha < ahora ? 'vencida' : ''}`} style={{ '--c': colorCurso(it.t.course) }}>
             <div className="texto"><strong>{it.t.title}</strong><span className="curso">{it.t.course?.name ?? 'Sin asignatura'}</span><small>{formatoHora(it.fecha)}{it.t.status === 'SUBMITTED' && ' · entregada'}</small></div>

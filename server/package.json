@@ -9,6 +9,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "user:create": "node scripts/create-user.js",
+    "user:admin": "node scripts/make-admin.js",
     "aules:login": "node scripts/aules-login.js",
     "sync": "node scripts/sync-now.js",
     "push:keys": "node scripts/push-keys.js",

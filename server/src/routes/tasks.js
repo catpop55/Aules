@@ -41,11 +41,29 @@ router.post('/courses', async (req, res) => {
 });
 
 // ---------- Tareas ----------
+// Filtros de estado "de vista" (además de los del enum):
+//  OPEN     -> todo lo no entregado
+//  UPCOMING -> no entregadas que aún están a tiempo (o sin fecha)
+//  OVERDUE  -> no entregadas cuya fecha límite ya pasó
+function filtroEstado(status, ahora = new Date()) {
+  if (['PENDING', 'IN_PROGRESS', 'SUBMITTED'].includes(status)) return { status };
+  if (status === 'OPEN') return { status: { not: 'SUBMITTED' } };
+  if (status === 'UPCOMING') return { status: { not: 'SUBMITTED' }, OR: [{ dueAt: null }, { dueAt: { gte: ahora } }] };
+  if (status === 'OVERDUE') return { status: { not: 'SUBMITTED' }, dueAt: { lt: ahora } };
+  return {};
+}
+
+// Cuántas hay en cada pestaña de la pantalla Tareas.
+router.get('/tasks/counts', async (req, res) => {
+  const ahora = new Date();
+  const contar = (status) => prisma.task.count({ where: { userId: req.userId, ...filtroEstado(status, ahora) } });
+  const [pendientes, vencidas, entregadas] = await Promise.all([contar('UPCOMING'), contar('OVERDUE'), contar('SUBMITTED')]);
+  res.json({ pendientes, vencidas, entregadas });
+});
+
 router.get('/tasks', async (req, res) => {
   const { status, courseId } = req.query;
-  const where = { userId: req.userId };
-  if (['PENDING', 'IN_PROGRESS', 'SUBMITTED'].includes(status)) where.status = status;
-  if (status === 'OPEN') where.status = { not: 'SUBMITTED' }; // atajo: todo lo no entregado
+  const where = { userId: req.userId, ...filtroEstado(status) };
   if (courseId) where.courseId = Number.parseInt(courseId, 10);
   // Filtro por fecha de entrega (para el historial): ?from=ISO&to=ISO
   if (req.query.from || req.query.to) {
@@ -60,9 +78,12 @@ router.get('/tasks', async (req, res) => {
     include: incluirCurso,
     // dueAt nulo al final: primero lo que tiene fecha y vence antes
     // Historial de entregadas: la última entrega primero. Resto: por fecha límite (las sin fecha al final).
+    // Vencidas: la que venció más recientemente primero (las muy antiguas quedan al final).
     orderBy: where.status === 'SUBMITTED'
       ? [{ submittedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }]
-      : [{ dueAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+      : status === 'OVERDUE'
+        ? [{ dueAt: 'desc' }, { id: 'desc' }]
+        : [{ dueAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
     take: 500,
   });
   res.json(tareas);

@@ -7,6 +7,17 @@ export function formatoFecha(iso) {
   });
 }
 
+// Retraso de una entrega: null si fue a tiempo (o no hay fecha límite); si no, "3 h", "2 días"...
+export function retraso(dueAt, submittedAt) {
+  if (!dueAt || !submittedAt) return null;
+  const min = Math.round((new Date(submittedAt) - new Date(dueAt)) / 60000);
+  if (min <= 0) return null;
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) return `${Math.round(min / 60)} h`;
+  const d = Math.round(min / 1440);
+  return `${d} ${d === 1 ? 'día' : 'días'}`;
+}
+
 // "vence en 3 h", "hace 2 días"...
 export function relativo(iso, ahora = Date.now()) {
   const min = Math.round((new Date(iso).getTime() - ahora) / 60000);

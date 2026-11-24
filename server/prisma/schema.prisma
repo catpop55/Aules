@@ -1,6 +1,6 @@
 // Esquema de base de datos (PostgreSQL).
-// Casi todas las tablas llevan userId: hoy hay un solo usuario, pero así la app
-// ya está preparada para compartirla con compañeros sin rehacer la BD.
+// App multiusuario: cada alumno tiene su cuenta (y su token de Aules); casi todas las
+// tablas llevan userId. Los horarios son por grupo (tabla Group) y los edita un administrador.
 
 generator client {
   provider = "prisma-client-js"
@@ -23,6 +23,11 @@ enum TaskStatus {
   SUBMITTED
 }
 
+enum Role {
+  USER
+  ADMIN // puede crear y editar los horarios de los grupos
+}
+
 enum Source {
   MOODLE_API
   ICS
@@ -30,10 +35,18 @@ enum Source {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  email        String   @unique
-  passwordHash String // bcrypt, nunca la contraseña en claro
-  createdAt    DateTime @default(now())
+  id             Int      @id @default(autoincrement())
+  email          String   @unique
+  passwordHash   String // bcrypt, nunca la contraseña en claro
+  nombre         String? // para el saludo; se coge de Aules y se puede cambiar en Mi cuenta
+  role           Role     @default(USER)
+  // Se incrementa al cambiar la contraseña: invalida las sesiones abiertas en otros dispositivos.
+  sessionVersion Int      @default(0)
+  groupId        Int?
+  group          Group?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  // Ids de asignaturas del horario de su grupo que este alumno tiene convalidadas.
+  convalidadas   String[] @default([])
+  createdAt      DateTime @default(now())
 
   courses       Course[]
   tasks         Task[]
@@ -110,7 +123,7 @@ model Credential {
   userId    Int      @unique
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenEnc  String
-  moodleUid Int
+  moodleUid Int      @unique // una cuenta de Aules = un usuario de la app (permite recuperar la contraseña con Aules)
   updatedAt DateTime @updatedAt
 }
 
@@ -150,4 +163,15 @@ model PushSubscription {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// Un grupo de clase (p. ej. "2 GS DAW") con su horario. `datos` es JSON con
+// { franjas, profesorado, asignaturas, horario }; lo valida server/src/lib/horario.js.
+model Group {
+  id        Int      @id @default(autoincrement())
+  nombre    String   @unique
+  datos     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users     User[]
 }

@@ -6,6 +6,7 @@
 import { prisma } from '../lib/prisma.js';
 import { decrypt } from '../lib/crypto.js';
 import { callWs, MoodleError } from './client.js';
+import { nombreBonito } from './cuenta.js';
 
 // Los nombres de curso de Aules traen un sufijo feo: "Disseny d'interfícies WEB'-'2CFSW".
 const limpiarNombreCurso = (n) => n.replace(/\s*'-'.*$/, '').trim();
@@ -41,11 +42,12 @@ export async function syncAules(userId) {
 
 async function sincronizar(userId) {
   const cred = await prisma.credential.findUnique({ where: { userId } });
-  if (!cred) throw new Error('No hay token de Aules guardado. Ejecuta: npm run aules:login');
+  if (!cred) throw new Error('Aún no has conectado Aules. Hazlo en 👤 Mi cuenta.');
   const token = decrypt(cred.tokenEnc);
 
   const resumen = { created: 0, updated: 0, submitted: 0, avisos: [] };
   try {
+    await rellenarNombre(userId, token);
     const cursos = await sincronizarCursos(userId, token, cred.moodleUid);
     await sincronizarTareas(userId, token, cursos, resumen);
     await sincronizarEventos(userId, token, cursos, resumen);
@@ -56,11 +58,20 @@ async function sincronizar(userId) {
   } catch (e) {
     // Si el token caducó o fue revocado, Moodle responde invalidtoken.
     const msg = e instanceof MoodleError && e.code === 'invalidtoken'
-      ? 'El token de Aules ya no es válido. Ejecuta de nuevo: npm run aules:login'
+      ? 'La conexión con Aules ha caducado. Vuelve a conectarla en 👤 Mi cuenta.'
       : e.message;
     await prisma.syncLog.create({ data: { userId, method: 'API', error: msg, created: resumen.created, updated: resumen.updated } });
     throw new Error(msg);
   }
+}
+
+// --- Nombre para el saludo (cuentas antiguas que aún no lo tienen) ---------------------------
+async function rellenarNombre(userId, token) {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { nombre: true } });
+  if (u?.nombre) return;
+  const info = await callWs(token, 'core_webservice_get_site_info');
+  const nombre = nombreBonito(info.firstname);
+  if (nombre) await prisma.user.update({ where: { id: userId }, data: { nombre } });
 }
 
 // --- Asignaturas -----------------------------------------------------------------------------
