@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
-import { api } from './api.js';
+import { api, limpiarCache } from './api.js';
 import Login from './pages/Login.jsx';
 import Today from './pages/Today.jsx';
 import Tasks from './pages/Tasks.jsx';
@@ -19,13 +19,27 @@ export default function App() {
 
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null));
-    const alCaducar = () => setUser(null);
+    const alCaducar = () => { limpiarCache(); setUser(null); };
     window.addEventListener('sesion-caducada', alCaducar);
     return () => window.removeEventListener('sesion-caducada', alCaducar);
   }, []);
 
-  // Al entrar o salir cambia el usuario: el horario en memoria era del anterior.
-  const entrar = (u) => { recargarHorario(); setUser(u); };
+  // Con sesión, se precargan en segundo plano los datos de las pestañas más usadas: al pulsarlas, ya están.
+  const conSesion = Boolean(user);
+  useEffect(() => {
+    if (!conSesion) return undefined;
+    const t = setTimeout(() => {
+      const nada = () => {};
+      api.cursos().catch(nada);
+      api.contarTareas().catch(nada);
+      api.tareas('?status=UPCOMING').catch(nada);
+      api.examenes('').catch(nada);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [conSesion]);
+
+  // Al entrar o salir cambia el usuario: el horario y los datos en memoria eran del anterior.
+  const entrar = (u) => { recargarHorario(); if (!u) limpiarCache(); setUser(u); };
   const salir = () => api.logout().finally(() => entrar(null));
 
   if (user === undefined) return <p className="centro">Cargando…</p>;

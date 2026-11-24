@@ -78,6 +78,22 @@ export async function perfil(userId) {
   return { email: u.email, nombre: u.nombre, role: u.role, convalidadas: u.convalidadas ?? [], group: u.group, hayAules: Boolean(u.credential) };
 }
 
+// Recuerdo corto (30 s) de la versión de sesión y el rol de cada usuario: así no hace falta consultar la
+// BD en CADA petición solo para comprobar la sesión. Al cambiar contraseña, rol o borrar la cuenta desde la
+// app se olvida al momento (olvidarSesion); un cambio hecho con un script tarda como mucho 30 s en notarse.
+const recuerdo = new Map(); // userId -> { sessionVersion, role, hasta }
+export const olvidarSesion = (userId) => recuerdo.delete(userId);
+async function datosSesion(userId) {
+  const r = recuerdo.get(userId);
+  if (r && r.hasta > Date.now()) return r;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { sessionVersion: true, role: true } });
+  if (!user) { recuerdo.delete(userId); return null; }
+  const nuevo = { ...user, hasta: Date.now() + 30_000 };
+  if (recuerdo.size > 5000) recuerdo.clear(); // por si acaso: que no crezca sin límite
+  recuerdo.set(userId, nuevo);
+  return nuevo;
+}
+
 // Middleware: exige sesión válida y deja el id y el rol del usuario en req.userId / req.role.
 export async function requireAuth(req, res, next) {
   let payload;
@@ -86,7 +102,7 @@ export async function requireAuth(req, res, next) {
   } catch {
     return res.status(401).json({ error: 'No has iniciado sesión' });
   }
-  const user = await prisma.user.findUnique({ where: { id: payload.uid }, select: { sessionVersion: true, role: true } });
+  const user = await datosSesion(payload.uid);
   // Usuario borrado o contraseña cambiada desde otro dispositivo -> la sesión ya no vale.
   if (!user || user.sessionVersion !== (payload.v ?? 0)) {
     cerrarSesion(res);
@@ -190,6 +206,7 @@ router.post('/recover', limitePorIp, limiteAules, async (req, res) => {
         credential: { update: { tokenEnc: encrypt(token) } }, // de paso, token de Aules nuevo
       },
     });
+    olvidarSesion(user.id);
     iniciarSesion(res, user);
     res.json(await perfil(user.id));
   });

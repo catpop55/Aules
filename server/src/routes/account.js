@@ -6,7 +6,7 @@ import { prisma } from '../lib/prisma.js';
 import { encrypt } from '../lib/crypto.js';
 import { conectarAules } from '../moodle/cuenta.js';
 import {
-  perfil, iniciarSesion, cerrarSesion, conAules, limiteAules, esquemaClave, esquemaNia, primerError, COSTE_BCRYPT,
+  perfil, iniciarSesion, cerrarSesion, conAules, limiteAules, esquemaClave, esquemaNia, primerError, COSTE_BCRYPT, olvidarSesion,
 } from '../auth.js';
 
 export const router = Router();
@@ -49,6 +49,7 @@ router.post('/account/password', async (req, res) => {
     where: { id: req.userId },
     data: { passwordHash: await bcrypt.hash(datos.data.nueva, COSTE_BCRYPT), sessionVersion: { increment: 1 } },
   });
+  olvidarSesion(req.userId);
   iniciarSesion(res, nuevo); // este dispositivo sigue dentro; los demás tendrán que volver a entrar
   res.json({ ok: true });
 });
@@ -88,6 +89,7 @@ router.delete('/account', async (req, res) => {
     return res.status(400).json({ error: 'Eres el único administrador: nombra a otro antes de borrar tu cuenta' });
   }
   await prisma.user.delete({ where: { id: req.userId } });
+  olvidarSesion(req.userId);
   cerrarSesion(res);
   res.json({ ok: true });
 });

@@ -79,10 +79,16 @@ function Grupo({ user, setUser }) {
 
   async function guardar(cambios) {
     setError('');
+    const antes = user;
+    // Optimista: la casilla (o el grupo) cambia al instante; si el servidor falla, se deshace.
+    setUser({ ...user, ...('convalidadas' in cambios && { convalidadas: cambios.convalidadas }) });
     try {
       setUser(await api.editarCuenta(cambios));
       recargarHorario();
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      setUser(antes);
+      setError(e.message);
+    }
   }
 
   const asignaturas = Object.entries(horario.h?.asignaturas ?? {});

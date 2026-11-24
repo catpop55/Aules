@@ -1,6 +1,27 @@
 // Pequeño envoltorio de fetch para hablar con el servidor (/api).
 // La sesión viaja en una cookie httpOnly: el navegador la envía solo, aquí no hay tokens.
-async function pedir(metodo, url, cuerpo) {
+
+// Caché de lecturas (GET) durante unos segundos: volver a una pestaña que acabas de ver es instantáneo
+// y no se pide dos veces lo mismo a la vez. Cualquier cambio (POST/PATCH/DELETE) la vacía entera, así
+// nunca se enseña algo que tú acabas de modificar.
+const VIDA_MS = 30_000;
+const cache = new Map(); // url -> { hasta, promesa }
+export const limpiarCache = () => cache.clear();
+
+function pedir(metodo, url, cuerpo) {
+  if (metodo !== 'GET') {
+    cache.clear();
+    return pedirRed(metodo, url, cuerpo).finally(() => cache.clear());
+  }
+  const guardado = cache.get(url);
+  if (guardado && guardado.hasta > Date.now()) return guardado.promesa;
+  const promesa = pedirRed(metodo, url);
+  cache.set(url, { hasta: Date.now() + VIDA_MS, promesa });
+  promesa.catch(() => cache.delete(url)); // los errores no se guardan
+  return promesa;
+}
+
+async function pedirRed(metodo, url, cuerpo) {
   const res = await fetch(url, {
     method: metodo,
     headers: cuerpo ? { 'Content-Type': 'application/json' } : {},

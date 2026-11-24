@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { formatoFecha, isoALocal, localAISO, relativo, retraso } from '../fechas.js';
 import { colorCurso } from '../colores.js';
@@ -11,15 +11,20 @@ const ESTADO = { PENDING: 'Pendiente', IN_PROGRESS: 'En progreso', SUBMITTED: 'E
 export default function TaskItem({ task, courses, onChange, onDelete }) {
   const [abierta, setAbierta] = useState(false);
   const [error, setError] = useState('');
-  const hecha = task.status === 'SUBMITTED';
+  // Estado "optimista": al tocar el círculo se ve el cambio al instante, sin esperar al servidor.
+  const [estadoLocal, setEstadoLocal] = useState(null);
+  useEffect(() => setEstadoLocal(null), [task.status]); // llegó el dato real: fuera el provisional
+  const hecha = (estadoLocal ?? task.status) === 'SUBMITTED';
   const vencida = !hecha && task.dueAt && new Date(task.dueAt) < new Date();
   const manual = task.source === 'MANUAL'; // las de Aules no permiten cambiar título/fecha/asignatura
 
   async function guardar(cambios) {
     setError('');
+    if (cambios.status) setEstadoLocal(cambios.status);
     try {
       onChange(await api.editarTarea(task.id, cambios));
     } catch (e) {
+      setEstadoLocal(null); // no se pudo guardar: vuelve a como estaba
       setError(e.message);
     }
   }
