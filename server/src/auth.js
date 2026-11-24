@@ -23,7 +23,11 @@ export const router = Router();
 // ---------- Esquemas comunes ----------
 export const esquemaEmail = z.string().trim().toLowerCase().email('Email no válido').max(200);
 export const esquemaClave = z.string().min(10, 'La contraseña debe tener al menos 10 caracteres').max(128, 'Contraseña demasiado larga');
-const esquemaNia = z.string().trim().min(1, 'Falta el usuario de Aules').max(50);
+// El usuario de Aules NO es el email: Aules no deja conectarse con el email desde fuera de su web.
+// Se avisa sin llamar a Aules, para que ese intento no cuente para el bloqueo de la cuenta.
+export const esquemaNia = z.string().trim().min(1, 'Falta el usuario de Aules').max(50)
+  .refine((v) => !v.includes('@'), 'En «Usuario de Aules» va tu usuario (normalmente el NIA, solo números), no tu email.')
+  .refine((v) => !/\s/.test(v), 'El usuario de Aules no lleva espacios.');
 const esquemaClaveAules = z.string().min(1, 'Falta la contraseña de Aules').max(200);
 
 // Primer mensaje de error de zod, para enseñarlo tal cual en el formulario.

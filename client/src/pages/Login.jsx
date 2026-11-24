@@ -139,8 +139,9 @@ function Registro({ email, setEmail, onLogin }) {
       <fieldset>
         <legend><span className="paso">3</span> Conecta Aules</legend>
         <label>
-          Usuario de Aules (NIA)
-          <input name="nia" autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+          Usuario de Aules FP
+          <input name="nia" autoComplete="off" autoCapitalize="none" spellCheck={false} required placeholder="Tu NIA (no el email)" />
+          <small className="ayuda">El mismo con el que entras en aules.edu.gva.es/fp.</small>
         </label>
         <CampoClave etiqueta="Contraseña de Aules" name="aulesPassword" autoComplete="off" />
         <NotaAules />
@@ -163,8 +164,9 @@ function Recuperar({ onLogin, onVolver }) {
       <h2 className="form-titulo">Recuperar la contraseña</h2>
       <p className="sub">Demuestra que la cuenta es tuya entrando con tu usuario de Aules y elige una contraseña nueva para la app.</p>
       <label>
-        Usuario de Aules (NIA)
-        <input name="nia" autoComplete="off" autoCapitalize="none" spellCheck={false} required autoFocus />
+        Usuario de Aules FP
+        <input name="nia" autoComplete="off" autoCapitalize="none" spellCheck={false} required autoFocus placeholder="Tu NIA (no el email)" />
+        <small className="ayuda">El mismo con el que entras en aules.edu.gva.es/fp.</small>
       </label>
       <CampoClave etiqueta="Contraseña de Aules" name="aulesPassword" autoComplete="off" />
       <CampoClave etiqueta="Contraseña nueva para la app" name="password" autoComplete="new-password" minLength={10} ayuda="Mínimo 10 caracteres. Se cerrará la sesión en tus otros dispositivos." />

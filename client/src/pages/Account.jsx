@@ -153,8 +153,9 @@ function Aules({ user, setUser }) {
         <form className="formulario" onSubmit={enviar}>
           {user.hayAules && <p className="sub">Hazlo si la sincronización dice que la conexión ha caducado o si has cambiado la contraseña de Aules.</p>}
           <label>
-            Usuario de Aules (NIA)
-            <input name="nia" autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+            Usuario de Aules FP
+            <input name="nia" autoComplete="off" autoCapitalize="none" spellCheck={false} required placeholder="Tu NIA (no el email)" />
+            <small className="ayuda">El mismo con el que entras en aules.edu.gva.es/fp.</small>
           </label>
           <CampoClave etiqueta="Contraseña de Aules" name="aulesPassword" autoComplete="off" />
           <NotaAules />

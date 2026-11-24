@@ -24,7 +24,7 @@ export async function conectarAules(nia, password) {
     return { token, moodleUid: info.userid, nombre: nombreBonito(info.firstname) || null };
   } catch (e) {
     if (e instanceof MoodleError && e.code === 'invalidlogin') {
-      throw new AulesError('Aules no acepta ese usuario o contraseña. Compruébalos en la web de Aules (y no lo intentes muchas veces seguidas: Aules puede bloquear la cuenta).', 400);
+      throw new AulesError('Aules FP no acepta ese usuario o contraseña. Comprueba que entras con ellos en aules.edu.gva.es/fp (el usuario suele ser el NIA, no el email). No lo intentes muchas veces seguidas: Aules puede bloquear la cuenta.', 400);
     }
     if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new AulesError('Aules no responde. Prueba otra vez dentro de un rato.', 502);
     throw new AulesError(`No se pudo conectar con Aules: ${e.message}`, 502);

@@ -6,7 +6,7 @@ import { prisma } from '../lib/prisma.js';
 import { encrypt } from '../lib/crypto.js';
 import { conectarAules } from '../moodle/cuenta.js';
 import {
-  perfil, iniciarSesion, cerrarSesion, conAules, limiteAules, esquemaClave, primerError, COSTE_BCRYPT,
+  perfil, iniciarSesion, cerrarSesion, conAules, limiteAules, esquemaClave, esquemaNia, primerError, COSTE_BCRYPT,
 } from '../auth.js';
 
 export const router = Router();
@@ -55,7 +55,7 @@ router.post('/account/password', async (req, res) => {
 
 // Conectar Aules (o reconectarlo si el token caducó o cambiaste la contraseña de Aules).
 router.post('/account/aules', limiteAules, async (req, res) => {
-  const datos = z.object({ nia: z.string().trim().min(1, 'Falta el usuario de Aules').max(50), aulesPassword: z.string().min(1, 'Falta la contraseña de Aules').max(200) }).safeParse(req.body);
+  const datos = z.object({ nia: esquemaNia, aulesPassword: z.string().min(1, 'Falta la contraseña de Aules').max(200) }).safeParse(req.body);
   if (!datos.success) return res.status(400).json({ error: primerError(datos) });
 
   return conAules(res, async () => {
