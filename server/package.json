@@ -13,7 +13,8 @@
     "aules:login": "node scripts/aules-login.js",
     "sync": "node scripts/sync-now.js",
     "push:keys": "node scripts/push-keys.js",
-    "tick": "node scripts/tick-now.js"
+    "tick": "node scripts/tick-now.js",
+    "webfamilia:explorar": "node scripts/webfamilia-explorar.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

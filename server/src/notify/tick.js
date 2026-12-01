@@ -1,8 +1,10 @@
-// Un "tick" del cron: 1) sincroniza con Aules a quien le toque, 2) envía los avisos pendientes.
+// Un "tick" del cron: 1) sincroniza con Aules a quien le toque, 2) envía los avisos pendientes,
+// 3) lanza en segundo plano la sincronización de faltas con Web Família.
 // Lo usan POST /api/cron/tick (cron externo) y "npm run tick" (para probar a mano).
 import { prisma } from '../lib/prisma.js';
 import { syncAules } from '../moodle/sync.js';
 import { enviarAvisos } from './avisos.js';
+import { syncWebFamilia } from '../webfamilia/sync.js';
 
 // Con muchos alumnos, sincronizarlos a todos en un solo tick tardaría demasiado (el cron externo corta a
 // los 30 s). Por eso en cada tick (cada 15 min) solo se sincroniza a los que más tiempo llevan esperando,
@@ -11,6 +13,30 @@ const MAX_POR_TICK = 15;
 const A_LA_VEZ = 3;
 
 let enCurso = false;
+
+// Web Família: las faltas cambian como mucho una vez al día, así que basta con cada 6 horas. Va en segundo
+// plano y de uno en uno (es una web lenta y no queremos cargarla); no retrasa los avisos ni la respuesta al cron.
+const WF_CADA_MS = 6 * 3600 * 1000;
+const WF_MAX_POR_TICK = 5;
+let wfEnCurso = false;
+
+async function sincronizarWebFamilia(ahora) {
+  if (wfEnCurso) return;
+  wfEnCurso = true;
+  try {
+    const pendientes = await prisma.credencialWebFamilia.findMany({
+      where: { rechazada: false, OR: [{ ultimoIntento: null }, { ultimoIntento: { lt: new Date(ahora.getTime() - WF_CADA_MS) } }] },
+      select: { userId: true },
+      orderBy: { ultimoIntento: { sort: 'asc', nulls: 'first' } },
+      take: WF_MAX_POR_TICK,
+    });
+    for (const { userId } of pendientes) {
+      await syncWebFamilia(userId).catch(() => {}); // el error ya queda guardado en su credencial
+    }
+  } finally {
+    wfEnCurso = false;
+  }
+}
 
 export async function tick(ahora = new Date()) {
   if (enCurso) return { omitido: 'Ya hay un tick en curso' };
@@ -48,6 +74,7 @@ export async function tick(ahora = new Date()) {
     }));
 
     const avisos = await enviarAvisos(ahora);
+    sincronizarWebFamilia(ahora).catch((e) => console.error('Web Família (tick):', e?.message));
     return { sincronizados, avisos };
   } finally {
     enCurso = false;

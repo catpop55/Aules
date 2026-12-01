@@ -15,6 +15,7 @@ import { router as calendarRouter } from './routes/calendar.js';
 import { router as pushRouter } from './routes/push.js';
 import { router as cronRouter } from './routes/cron.js';
 import { router as accountRouter } from './routes/account.js';
+import { router as faltasRouter } from './routes/faltas.js';
 import { router as groupsRouter, publico as gruposPublicos } from './routes/groups.js';
 
 const app = express();
@@ -42,7 +43,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/cron', cronRouter); // protegido con x-cron-secret, no con sesión
 app.use('/api', gruposPublicos); // lista de grupos para el formulario de registro
 // Todo lo que cuelgue de /api y no sea login/registro/health/cron/grupos exige sesión.
-app.use('/api', requireAuth, tasksRouter, todayRouter, syncRouter, examsRouter, calendarRouter, pushRouter, accountRouter, groupsRouter);
+app.use('/api', requireAuth, tasksRouter, todayRouter, syncRouter, examsRouter, calendarRouter, pushRouter, accountRouter, groupsRouter, faltasRouter);
 
 // En producción el mismo servidor sirve la web (client/dist): un solo servicio, sin CORS.
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');

@@ -11,6 +11,9 @@ export const DIAS = [
   { id: 4, inicial: 'V', nombre: 'Divendres' },
 ];
 
+// En la FP valenciana las horas anuales de un módulo son sus horas semanales × 32.
+export const SEMANAS_POR_DEFECTO = 32;
+
 // Filas de la rejilla CSS: 1 = días, 2.. = franjas (en el mismo orden que las franjas).
 export const FILA_PRIMERA_FRANJA = 2;
 
@@ -66,7 +69,10 @@ export function construirHorario(datos, convalidadas = []) {
 
   const bloquesDelDia = (dia) => bloques.filter((b) => b.dia === dia).sort((a, b) => a._ini - b._ini);
 
-  return { franjas, asignaturas, bloques, totalLectivas, horasConvalidadas, profesoradoTabla, bloquesDelDia };
+  // Semanas de clase del curso: para estimar las horas totales de las asignaturas sin horasCurso.
+  const semanasCurso = datos?.semanasCurso ?? SEMANAS_POR_DEFECTO;
+
+  return { franjas, asignaturas, bloques, totalLectivas, horasConvalidadas, horasPorAsignatura, semanasCurso, profesoradoTabla, bloquesDelDia };
 }
 
 // ---------- Tiempo real (Europe/Madrid) ----------

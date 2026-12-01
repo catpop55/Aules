@@ -54,6 +54,12 @@ const limiteAules = rateLimit({
   ...mensaje('Demasiados intentos con Aules. Espera 15 minutos (Aules podría bloquear tu cuenta).'),
 });
 export { limiteAules };
+// Igual para Web Família: pocos intentos por usuario, para que no bloqueen la cuenta del alumno.
+export const limiteWebFamilia = rateLimit({
+  ...comun, limit: 5,
+  keyGenerator: (req) => `${ip(req)}|wf|${String(req.body?.usuario ?? '').toLowerCase()}`,
+  ...mensaje('Demasiados intentos con Web Família. Espera 15 minutos.'),
+});
 
 // ---------- Sesión ----------
 function iniciarSesion(res, user) {
@@ -72,10 +78,10 @@ export const cerrarSesion = (res) => res.clearCookie(COOKIE);
 export async function perfil(userId) {
   const u = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, nombre: true, role: true, convalidadas: true, group: { select: { id: true, nombre: true } }, credential: { select: { id: true } } },
+    select: { email: true, nombre: true, role: true, convalidadas: true, group: { select: { id: true, nombre: true } }, credential: { select: { id: true } }, webFamilia: { select: { id: true } } },
   });
   if (!u) return null;
-  return { email: u.email, nombre: u.nombre, role: u.role, convalidadas: u.convalidadas ?? [], group: u.group, hayAules: Boolean(u.credential) };
+  return { email: u.email, nombre: u.nombre, role: u.role, convalidadas: u.convalidadas ?? [], group: u.group, hayAules: Boolean(u.credential), hayWebFamilia: Boolean(u.webFamilia) };
 }
 
 // Recuerdo corto (30 s) de la versión de sesión y el rol de cada usuario: así no hace falta consultar la

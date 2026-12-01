@@ -2,10 +2,13 @@
 // Forma del JSON:
 // {
 //   franjas:     [{ id: 'P1', inicio: '15:10', fin: '16:05' }, { id: 'ESPLAI', ..., descanso: true, texto: 'Esplai' }],
-//   profesorado: { MSL: { nombre: 'Marc Semper Lloret', correo: 'm.semper@edu.gva.es' } },
-//   asignaturas: { servidor: { corto, completo, codigo?, profesor?: 'MSL', grupo?, color: '#45B5B8' } },
-//   horario:     [{ dia: 0, asignatura: 'servidor', desde: 'P1', hasta: 'P3' }]   // dia: 0 = lunes ... 4 = viernes
+//   profesorado: { ABC: { nombre: 'Nombre Apellido', correo: 'n.apellido@edu.gva.es' } },
+//   asignaturas: { servidor: { corto, completo, codigo?, profesor?: 'ABC', grupo?, color: '#45B5B8' } },
+//   horario:     [{ dia: 0, asignatura: 'servidor', desde: 'P1', hasta: 'P3' }],  // dia: 0 = lunes ... 4 = viernes
+//   semanasCurso?: 32,   // semanas de clase del curso (para estimar las horas totales si no hay horasCurso)
 // }
+// Cada asignatura puede llevar horasCurso (horas oficiales del módulo en el curso): con ellas se
+// calculan las faltas permitidas. Si no están, se estiman con horas por semana × semanasCurso.
 import { z } from 'zod';
 
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora con formato HH:MM');
@@ -30,6 +33,7 @@ const esquema = z.object({
     profesor: z.string().max(40).optional(),
     grupo: z.string().max(60).optional(),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color tipo #A1B2C3'),
+    horasCurso: z.number().int('Horas enteras').min(1).max(2000).optional(),
   }).strict()),
   horario: z.array(z.object({
     dia: z.number().int().min(0).max(4),
@@ -37,6 +41,7 @@ const esquema = z.object({
     desde: id,
     hasta: id,
   }).strict()).max(200),
+  semanasCurso: z.number().int('Semanas enteras').min(1).max(52).optional(),
 }).strict();
 
 // Devuelve { ok: true, datos } o { ok: false, errores: ['...'] } con mensajes legibles.

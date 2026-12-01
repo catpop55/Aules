@@ -5,3 +5,8 @@ node_modules/
 dist/
 *.log
 .DS_Store
+
+# Capturas de red del navegador (contienen datos personales)
+*.har
+# Páginas guardadas por el script de exploración de Web Família (datos personales)
+server/webfamilia-captura/

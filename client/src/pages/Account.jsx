@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { recargarHorario, useHorario } from '../useHorario.js';
 import { CampoClave, NotaAules } from './Login.jsx';
-import { UserRound, Wrench, LogOut, Hand, School, Link2, KeyRound } from 'lucide-react';
+import { UserRound, Wrench, LogOut, Hand, School, Link2, KeyRound, UserX } from 'lucide-react';
 
 export default function Account({ user, setUser, onLogout }) {
   return (
@@ -22,6 +22,7 @@ export default function Account({ user, setUser, onLogout }) {
       <Nombre user={user} setUser={setUser} />
       <Grupo user={user} setUser={setUser} />
       <Aules user={user} setUser={setUser} />
+      <WebFamilia user={user} setUser={setUser} />
       {user.role === 'ADMIN' && (
         <section className="tarjeta">
           <h2><Wrench size={18} className="ico" aria-hidden="true" /> Administración</h2>
@@ -169,6 +170,72 @@ function Aules({ user, setUser }) {
           <div className="botones">
             <button className="primario" disabled={estado.enviando}>{estado.enviando ? 'Conectando…' : 'Conectar'}</button>
             {user.hayAules && <button type="button" onClick={() => setAbierto(false)}>Cancelar</button>}
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+// Web Família: faltas oficiales. Usuario y contraseña se guardan cifrados en el servidor para sincronizar solo.
+function WebFamilia({ user, setUser }) {
+  const [abierto, setAbierto] = useState(false);
+  const [estado, setEstado] = useState({ enviando: false, error: '', ok: '' });
+
+  async function enviar(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    setEstado({ enviando: true, error: '', ok: '' });
+    try {
+      const { perfil, resultado: r } = await api.conectarWebFamilia(f.get('usuario'), f.get('contrasenya'));
+      setUser(perfil);
+      setAbierto(false);
+      setEstado({ enviando: false, error: '', ok: `✓ Conectado. Se han traído ${r.sesiones} ${r.sesiones === 1 ? 'sesión' : 'sesiones'} de falta (${r.dias} ${r.dias === 1 ? 'día' : 'días'}).` });
+    } catch (err) {
+      setEstado({ enviando: false, error: err.message, ok: '' });
+    }
+  }
+
+  async function desconectar() {
+    if (!window.confirm('Se borrarán tu usuario y tu contraseña de Web Família de la app. Las faltas ya traídas se quedan. ¿Seguro?')) return;
+    try {
+      setUser(await api.desconectarWebFamilia());
+      setEstado({ enviando: false, error: '', ok: 'Web Família desconectada: ya no se guarda tu contraseña.' });
+    } catch (err) {
+      setEstado({ enviando: false, error: err.message, ok: '' });
+    }
+  }
+
+  return (
+    <section className="tarjeta">
+      <h2><UserX size={18} className="ico" aria-hidden="true" /> Web Família</h2>
+      <p className={user.hayWebFamilia ? 'estado-ok' : 'estado-mal'}>
+        {user.hayWebFamilia ? '● Conectada: tus faltas oficiales se sincronizan solas' : '● No conectada: las faltas se apuntan a mano'}
+      </p>
+      {estado.ok && <p className="aviso">{estado.ok}</p>}
+      {estado.error && !abierto && <p className="error" role="alert">{estado.error}</p>}
+      {!abierto && (
+        <div className="botones">
+          <button onClick={() => { setAbierto(true); setEstado({ enviando: false, error: '', ok: '' }); }}>{user.hayWebFamilia ? 'Cambiar contraseña' : 'Conectar Web Família'}</button>
+          {user.hayWebFamilia && <button className="peligro" onClick={desconectar}>Desconectar</button>}
+        </div>
+      )}
+      {abierto && (
+        <form className="formulario" onSubmit={enviar}>
+          <p className="sub">
+            Para traer tus faltas cada pocas horas, la app guarda tu usuario y tu contraseña de Web Família <strong>cifrados</strong> en el servidor
+            (Web Família no ofrece otra forma). Nunca se muestran ni se envían a nadie más que a familia.edu.gva.es, y puedes borrarlos
+            cuando quieras con «Desconectar». Usa una contraseña que no repitas en otros sitios.
+          </p>
+          <label>
+            Usuario de Web Família
+            <input name="usuario" autoComplete="off" autoCapitalize="characters" spellCheck={false} required placeholder="Tu DNI o NIE" />
+          </label>
+          <CampoClave etiqueta="Contraseña de Web Família" name="contrasenya" autoComplete="off" />
+          {estado.error && <p className="error" role="alert">{estado.error}</p>}
+          <div className="botones">
+            <button className="primario" disabled={estado.enviando}>{estado.enviando ? 'Conectando… (puede tardar)' : 'Conectar'}</button>
+            <button type="button" onClick={() => setAbierto(false)}>Cancelar</button>
           </div>
         </form>
       )}

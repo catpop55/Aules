@@ -12,7 +12,8 @@
     "aules:login": "npm --prefix server run aules:login",
     "sync": "npm --prefix server run sync",
     "push:keys": "npm --prefix server run push:keys",
-    "tick": "npm --prefix server run tick"
+    "tick": "npm --prefix server run tick",
+    "webfamilia:explorar": "npm --prefix server run webfamilia:explorar"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

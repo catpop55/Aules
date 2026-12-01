@@ -387,3 +387,49 @@ h1.con-ico .ico { color: var(--acento); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Contador de faltas */
+.faltas-resumen { margin: 0 0 12px; }
+.ajustes-faltas summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; list-style: none; }
+.ajustes-faltas summary::-webkit-details-marker { display: none; }
+.ajustes-faltas summary::after { content: '▾'; margin-left: auto; color: var(--suave); transition: transform .2s; }
+.ajustes-faltas[open] summary::after { transform: rotate(180deg); }
+.campo-pct { display: flex; align-items: center; gap: 8px; color: var(--texto); font-family: var(--f-mono); }
+.campo-pct input { max-width: 110px; font-family: var(--f-mono); }
+.faltas-asig { gap: 10px; }
+.faltas-asig .tarjeta { position: relative; margin: 0; gap: 8px; padding-right: 60px; }
+.fa-cab { display: flex; align-items: center; gap: 8px; }
+.fa-cab .punto { background: var(--c); }
+.fa-cab strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fa-cuenta { font-family: var(--f-mono); color: var(--suave); font-size: .9rem; white-space: nowrap; }
+.fa-cuenta b { color: var(--texto); font-size: 1.15rem; }
+.barra { height: 8px; border-radius: 99px; background: var(--hundido); overflow: hidden; }
+.barra i { display: block; height: 100%; border-radius: inherit; background: var(--verde); transition: width .4s ease-out; }
+.nivel-ambar .barra i { background: var(--ambar); }
+.nivel-rojo .barra i, .nivel-superado .barra i { background: var(--rojo); }
+.fa-estado { margin: 0; font-size: .86rem; font-weight: 600; }
+.nivel-ambar .fa-estado { color: var(--ambar); }
+.nivel-rojo .fa-estado, .nivel-superado .fa-estado { color: var(--rojo); }
+.nivel-superado { border-color: rgba(255, 107, 107, .35); }
+.fa-mas { position: absolute; top: 12px; right: 12px; width: 40px; min-height: 40px; padding: 0; }
+.faltas-historial li { position: relative; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--borde); border-radius: 12px; padding: 8px 8px 8px 16px; overflow: hidden; }
+.faltas-historial li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.fh-texto { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fh-texto small { color: var(--suave); font-size: .74rem; overflow-wrap: anywhere; }
+button.chip-just { min-height: 32px; padding: 0 10px; border-radius: 8px; font-size: .72rem; font-weight: 600; color: var(--suave); white-space: nowrap; }
+button.chip-just.si { color: var(--verde); border-color: rgba(79, 209, 139, .35); background: rgba(79, 209, 139, .08); }
+/* Botón "Falté" en Clases de hoy */
+button.boton-falta { min-height: 32px; padding: 0 10px; border-radius: 9px; font-size: .72rem; font-weight: 600; color: var(--suave); gap: 5px; flex: none; }
+button.boton-falta.si { color: var(--rojo); border-color: rgba(255, 107, 107, .35); background: var(--rojo-fondo); }
+.clases-hoy li.con-falta .ch-nombre { color: var(--suave); }
+/* Web Família */
+.wf-estado { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.wf-estado > span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.wf-estado small { font-size: .76rem; color: var(--suave); }
+.wf-estado small.error { color: var(--rojo); }
+.wf-estado small.estado-ok { color: var(--verde); font-family: var(--f-texto); }
+span.chip-just { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--borde-fuerte); font-size: .72rem; font-weight: 600; color: var(--suave); white-space: nowrap; }
+span.chip-just.si { color: var(--verde); border-color: rgba(79, 209, 139, .35); background: rgba(79, 209, 139, .08); }
+.origen-oficial { color: var(--acento); }
+span.boton-falta { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(255, 107, 107, .35); font-size: .72rem; font-weight: 600; flex: none; }
+span.boton-falta.si { color: var(--rojo); background: var(--rojo-fondo); }

@@ -56,6 +56,8 @@ model User {
   credential    Credential?
   settings      Settings?
   pushSubs      PushSubscription[]
+  faltas        Falta[]
+  webFamilia    CredencialWebFamilia?
 }
 
 model Course {
@@ -128,14 +130,18 @@ model Credential {
 }
 
 model Settings {
-  id             Int       @id @default(autoincrement())
-  userId         Int       @unique
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reminderDays   Int[]     @default([7, 3, 1, 0])
-  dailyDigestAt  String    @default("07:30")
-  sameDayAt      String    @default("08:00")
-  syncEveryHours Int       @default(3)
-  lastSyncAt     DateTime?
+  id                 Int       @id @default(autoincrement())
+  userId             Int       @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminderDays       Int[]     @default([7, 3, 1, 0])
+  dailyDigestAt      String    @default("07:30")
+  sameDayAt          String    @default("08:00")
+  syncEveryHours     Int       @default(3)
+  lastSyncAt         DateTime?
+  // Contador de faltas: % máximo de horas de cada asignatura que se puede faltar en el curso,
+  // y si las faltas justificadas cuentan para ese límite (depende del reglamento del centro).
+  faltasPorcentaje   Float     @default(15)
+  faltasJustificadas Boolean   @default(true)
 }
 
 model SyncLog {
@@ -174,4 +180,46 @@ model Group {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   users     User[]
+}
+
+enum OrigenFalta {
+  MANUAL // apuntada por el alumno
+  WEB_FAMILIA // traída de Web Família (oficial)
+}
+
+// Una falta de asistencia: `sesiones` horas de clase de una asignatura un día concreto.
+// `asignatura` es el id de la asignatura en el horario del grupo (Group.datos.asignaturas); puede ser null
+// en las de Web Família que no se han podido emparejar con el horario (entonces se ve `modulo`).
+// `franja` es la primera franja del bloque (evita apuntar dos veces lo mismo).
+model Falta {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asignatura  String?
+  fecha       DateTime    @db.Date
+  franja      String?
+  sesiones    Int         @default(1)
+  justificada Boolean     @default(false)
+  nota        String?
+  origen      OrigenFalta @default(MANUAL)
+  modulo      String? // nombre del módulo en Web Família
+  hora        String? // "15:10" (inicio de la sesión, en Web Família)
+  createdAt   DateTime    @default(now())
+
+  @@index([userId, fecha])
+}
+
+// Usuario y contraseña de Web Família (ITACA), CIFRADOS con AES-256-GCM: la web no da un token que dure,
+// así que para sincronizar solo hay que guardarlos. Nunca se devuelven al navegador ni se escriben en logs.
+model CredencialWebFamilia {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usuarioEnc    String
+  claveEnc      String
+  ultimaSync    DateTime? // última sincronización correcta
+  ultimoIntento DateTime? // último intento (bien o mal): para no reintentar en cada tick
+  error         String? // error del último intento, para enseñarlo
+  rechazada     Boolean   @default(false) // Web Família no aceptó la contraseña: no se reintenta solo (evita bloqueos)
+  updatedAt     DateTime  @updatedAt
 }

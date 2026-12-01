@@ -5,8 +5,10 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { encrypt } from '../lib/crypto.js';
 import { conectarAules } from '../moodle/cuenta.js';
+import { conectarWebFamilia, SyncWebFamiliaEnCursoError } from '../webfamilia/sync.js';
+import { WebFamiliaError } from '../webfamilia/cliente.js';
 import {
-  perfil, iniciarSesion, cerrarSesion, conAules, limiteAules, esquemaClave, esquemaNia, primerError, COSTE_BCRYPT, olvidarSesion,
+  perfil, iniciarSesion, cerrarSesion, conAules, limiteAules, limiteWebFamilia, esquemaClave, esquemaNia, primerError, COSTE_BCRYPT, olvidarSesion,
 } from '../auth.js';
 
 export const router = Router();
@@ -74,6 +76,30 @@ router.post('/account/aules', limiteAules, async (req, res) => {
     if (nombre) await prisma.user.updateMany({ where: { id: req.userId, nombre: null }, data: { nombre } });
     res.json(await perfil(req.userId));
   });
+});
+
+// Conectar Web Família (faltas oficiales). Se comprueba entrando y leyendo las faltas; si funciona, el
+// usuario y la contraseña se guardan CIFRADOS para sincronizar solo. Nunca se devuelven ni se registran.
+router.post('/account/webfamilia', limiteWebFamilia, async (req, res) => {
+  const datos = z.object({
+    usuario: z.string().trim().min(1, 'Falta el usuario de Web Família').max(30).refine((v) => !/\s/.test(v), 'El usuario no lleva espacios'),
+    contrasenya: z.string().min(1, 'Falta la contraseña de Web Família').max(200),
+  }).safeParse(req.body);
+  if (!datos.success) return res.status(400).json({ error: primerError(datos) });
+  try {
+    const resultado = await conectarWebFamilia(req.userId, datos.data.usuario.toUpperCase(), datos.data.contrasenya);
+    res.json({ perfil: await perfil(req.userId), resultado });
+  } catch (e) {
+    if (e instanceof SyncWebFamiliaEnCursoError) return res.status(409).json({ error: e.message });
+    if (e instanceof WebFamiliaError) return res.status(e.tipo === 'credenciales' ? 400 : 502).json({ error: e.message });
+    throw e;
+  }
+});
+
+// Desconectar Web Família: borra el usuario y la contraseña guardados. Las faltas ya traídas se quedan.
+router.delete('/account/webfamilia', async (req, res) => {
+  await prisma.credencialWebFamilia.deleteMany({ where: { userId: req.userId } });
+  res.json(await perfil(req.userId));
 });
 
 // Borra la cuenta y TODOS sus datos (tareas, exámenes, avisos, token de Aules...): onDelete Cascade.

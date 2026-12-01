@@ -78,4 +78,13 @@ export const api = {
   pushSuscribir: (sub) => pedir('POST', '/api/push/subscribe', sub),
   pushBaja: (endpoint) => pedir('POST', '/api/push/unsubscribe', { endpoint }),
   pushPrueba: () => pedir('POST', '/api/push/test'),
+  // Faltas
+  faltas: () => pedir('GET', '/api/faltas'),
+  crearFalta: (f) => pedir('POST', '/api/faltas', f),
+  editarFalta: (id, cambios) => pedir('PATCH', `/api/faltas/${id}`, cambios),
+  borrarFalta: (id) => pedir('DELETE', `/api/faltas/${id}`),
+  ajustesFaltas: (cambios) => pedir('PATCH', '/api/faltas/ajustes', cambios),
+  sincronizarFaltas: () => pedir('POST', '/api/faltas/sincronizar'),
+  conectarWebFamilia: (usuario, contrasenya) => pedir('POST', '/api/account/webfamilia', { usuario, contrasenya }),
+  desconectarWebFamilia: () => pedir('DELETE', '/api/account/webfamilia'),
 };

@@ -22,11 +22,12 @@ const PLANTILLA = {
     ABC: { nombre: 'Nombre Apellido Apellido', correo: 'a.apellido@edu.gva.es' },
   },
   asignaturas: {
-    programacion: { corto: 'Programación', completo: 'Programación', codigo: '', profesor: 'ABC', grupo: '1 GS DAW', color: '#5B9BD5' },
+    programacion: { corto: 'Programación', completo: 'Programación', codigo: '', profesor: 'ABC', grupo: '1 GS DAW', color: '#5B9BD5', horasCurso: 256 },
   },
   horario: [
     { dia: 0, asignatura: 'programacion', desde: 'P1', hasta: 'P3' },
   ],
+  semanasCurso: 32,
 };
 
 const aTexto = (datos) => JSON.stringify(datos, null, 2);
@@ -162,6 +163,8 @@ function Ayuda() {
         <li><b>franjas</b>: las horas del día en orden. <code>id</code> es un nombre corto (P1, P2…). El recreo lleva <code>"descanso": true</code>.</li>
         <li><b>profesorado</b>: cada profesor con un código (sus iniciales), su nombre y su correo (puede ir vacío: <code>""</code>).</li>
         <li><b>asignaturas</b>: cada una con un id corto sin espacios ni tildes (<code>programacion</code>), nombre corto y completo, código del profesor y un color <code>#RRGGBB</code>.</li>
+        <li><b>horasCurso</b> (opcional, en cada asignatura): horas oficiales del módulo en el curso. Con ellas se calculan las faltas permitidas; si no se ponen, se estiman con las horas por semana × <code>semanasCurso</code>.</li>
+        <li><b>semanasCurso</b> (opcional): semanas de clase del curso; por defecto 32. En 2.º, si los módulos acaban antes por las prácticas, pon menos.</li>
         <li><b>horario</b>: cada bloque de clase: <code>dia</code> (0 = lunes … 4 = viernes), la asignatura y la primera y última franja que ocupa (<code>desde</code>/<code>hasta</code>, ambas incluidas).</li>
         <li>Al guardar se comprueba todo (solapes, franjas que no existen, clases que cruzan el recreo…) y se te dice qué falla.</li>
       </ul>
