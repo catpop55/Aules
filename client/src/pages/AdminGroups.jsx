@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { construirHorario } from '../horario.js';
 import { recargarHorario } from '../useHorario.js';
 import { VistaHorario } from './Schedule.jsx';
-import { Wrench, Plus, Eye } from 'lucide-react';
+import { Wrench, Plus, Eye, Download } from 'lucide-react';
 
 // Punto de partida para un grupo nuevo: un ejemplo de cada cosa, para copiar y adaptar.
 const PLANTILLA = {
@@ -109,6 +109,23 @@ function Editor({ inicial, onCerrar }) {
     }
   }
 
+  // Rellena el editor con el horario de MI Web Família (ya convertido). No guarda: hay que revisar y pulsar Guardar.
+  const [importando, setImportando] = useState(false);
+  async function importar() {
+    if (texto.trim() && !window.confirm('Se sustituirá el JSON del editor por tu horario de Web Família (no se guarda hasta que pulses Guardar). ¿Seguir?')) return;
+    setImportando(true);
+    setEstado({ guardando: false, error: '', errores: [] });
+    try {
+      const g = await api.adminGrupoDesdeWebFamilia();
+      setTexto(aTexto(g.datos));
+      if (!nombre.trim() && g.nombre) setNombre(g.nombre);
+    } catch (e) {
+      setEstado({ guardando: false, error: e.message, errores: [] });
+    } finally {
+      setImportando(false);
+    }
+  }
+
   async function borrar() {
     if (!window.confirm(`¿Borrar el grupo «${inicial.nombre}»? Sus alumnos se quedarán sin grupo y tendrán que elegir otro.`)) return;
     try {
@@ -130,6 +147,9 @@ function Editor({ inicial, onCerrar }) {
           Nombre del grupo (como lo verán los alumnos)
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="p. ej. 1 GS DAW" maxLength={60} required />
         </label>
+        <button type="button" onClick={importar} disabled={importando}>
+          <Download size={16} className="ico" aria-hidden="true" /> {importando ? 'Leyendo Web Família…' : 'Rellenar desde mi Web Família'}
+        </button>
         <label>
           Horario (JSON)
           <textarea className="editor-json" value={texto} onChange={(e) => setTexto(e.target.value)} spellCheck={false} rows={18} />

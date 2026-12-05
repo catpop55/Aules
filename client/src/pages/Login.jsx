@@ -133,6 +133,7 @@ function Registro({ email, setEmail, onLogin }) {
             <option value="">{grupos === null ? 'Cargando…' : 'Mi grupo no aparece / lo elijo luego'}</option>
             {grupos?.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}
           </select>
+          <small className="ayuda">¿No aparece? Déjalo así: al conectar Web Família en «Mi cuenta», tu grupo y tu horario se ponen solos.</small>
         </label>
       </fieldset>
 

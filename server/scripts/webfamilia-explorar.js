@@ -9,7 +9,7 @@ import { preguntar } from './prompt.js';
 
 const BASE = 'https://familia.edu.gva.es/wf-front/myitaca/';
 const SALIDA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../webfamilia-captura');
-const MAX_PAGINAS = 30;
+const MAX_PAGINAS = 40;
 const cookies = new Map();
 let guardadas = 0;
 
@@ -65,7 +65,9 @@ function guardar(nombre, r) {
 // Enlaces internos de una página (alumno_*_wf?...), sin repetir y sin el de cerrar sesión.
 const enlaces = (html) => [...new Set([...html.matchAll(/(?:href|data-href)=["']([^"']+)["']/g)]
   .map((m) => m[1].replace(/&amp;/g, '&'))
-  .filter((h) => /^alumno_[a-z_]+_wf\?/.test(h)))];
+  .filter((h) => /^alumno_[a-z_]+_wf(\?|$)/.test(h)) // también las del menú sin "?" (horarios, módulos, notas...)
+  .filter((h) => !/comunicaciones_id=/.test(h)) // ¡nunca! es la petición que marca los mensajes como leídos
+  .filter((h) => !/agenda_id=/.test(h)))]; // los avisos sueltos de la agenda ya se conocen
 
 const usuario = await preguntar('Usuario de Web Família (tu DNI): ');
 const contrasenya = await preguntar('Contraseña de Web Família (no se ve al escribir): ', { oculto: true });

@@ -55,6 +55,7 @@ export const api = {
   adminCrearGrupo: (g) => pedir('POST', '/api/admin/groups', g),
   adminGuardarGrupo: (id, g) => pedir('PUT', `/api/admin/groups/${id}`, g),
   adminBorrarGrupo: (id) => pedir('DELETE', `/api/admin/groups/${id}`),
+  adminGrupoDesdeWebFamilia: () => pedir('POST', '/api/admin/groups/desde-webfamilia'),
   // Agenda
   logout: () => pedir('POST', '/api/auth/logout'),
   me: () => pedir('GET', '/api/auth/me'),

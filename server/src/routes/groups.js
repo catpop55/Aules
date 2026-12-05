@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { validarHorario } from '../lib/horario.js';
 import { requireAdmin } from '../auth.js';
+import { grupoDesdeMiWebFamilia, SyncWebFamiliaEnCursoError } from '../webfamilia/sync.js';
+import { WebFamiliaError } from '../webfamilia/cliente.js';
 
 export const publico = Router();
 export const router = Router();
@@ -38,6 +40,17 @@ router.get('/admin/groups/:id', async (req, res) => {
   const g = await prisma.group.findUnique({ where: { id: Number(req.params.id) || 0 } });
   if (!g) return res.status(404).json({ error: 'No existe' });
   res.json(g);
+});
+
+// Horario de MI Web Família convertido a grupo, para rellenar el editor (no guarda nada).
+router.post('/admin/groups/desde-webfamilia', async (req, res) => {
+  try {
+    res.json(await grupoDesdeMiWebFamilia(req.userId));
+  } catch (e) {
+    if (e instanceof SyncWebFamiliaEnCursoError) return res.status(409).json({ error: e.message });
+    if (e instanceof WebFamiliaError) return res.status(e.tipo === 'credenciales' ? 400 : 502).json({ error: e.message });
+    throw e;
+  }
 });
 
 const esquemaGrupo = z.object({ nombre: z.string().trim().min(1, 'Falta el nombre del grupo').max(60), datos: z.unknown() });

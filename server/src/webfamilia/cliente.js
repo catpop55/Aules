@@ -11,6 +11,8 @@
 //   GET  alumno_avisos_wf?tipo=cm&cargado=true    -> comunicaciones de los profesores (todo en la lista)
 //   GET  alumno_avisos_wf?tipo=ag                 -> agenda del centro (títulos)
 //   GET  alumno_avisos_wf?tipo=ag&agenda_id=N     -> texto de un aviso de la agenda
+//   GET  alumno_horarios_wf                       -> horario semanal (una tabla por día)
+//   GET  alumno_materias_wf                       -> módulos con su profesor
 //   GET  logout_wf?tipo=out                       -> cierra la sesión
 // Leer las comunicaciones NO las marca como leídas: eso lo hace la web con otra petición aparte
 // (alumno_avisos_wf?comunicaciones_id=...), que aquí nunca se hace.
@@ -178,14 +180,46 @@ export function agenda(html) {
 // Texto de un aviso de la agenda.
 export const textoAgenda = (html) => textoConSaltos(/class="imc-av-detalle">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '');
 
+// Nombre del grupo, del texto de la matrícula: "2CFS - Segon / ... / INFORMÀTICA I COMUNICACIONS (LFP) - 2 GS DAW" -> "2 GS DAW".
+export function grupoDeMatricula(html) {
+  const texto = /alumno_matricula_wf\?[^"']*["'][^>]*>([^<]+)</.exec(html)?.[1];
+  if (!texto) return null;
+  const partes = textoPlano(texto).split(' - ');
+  return partes.length > 1 ? partes.at(-1).trim().slice(0, 60) || null : null;
+}
+
+const DIAS = { dilluns: 0, lunes: 0, dimarts: 1, martes: 1, dimecres: 2, miercoles: 2, dijous: 3, jueves: 3, divendres: 4, viernes: 4 };
+const sinTildes = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Horario semanal: [{ dia: 0..4, inicio: '15:10', fin: '16:05', modulo }]. Una tabla por día (los días sin clase no salen).
+export function horarioSemanal(html) {
+  const tablas = html.split(/<table class="imc-horarios"/).slice(1);
+  if (!tablas.length) throw new WebFamiliaError('No se ha encontrado el horario en Web Família: puede que la web haya cambiado.');
+  const sesiones = [];
+  for (const t of tablas) {
+    const dia = DIAS[sinTildes(textoPlano(/class="imc-dia"[^>]*>([\s\S]*?)<\/th>/.exec(t)?.[1] ?? ''))];
+    if (dia === undefined) continue; // sábado o un día con otro nombre
+    for (const m of t.matchAll(/<strong>\s*(\d{1,2}:\d{2})\s*<\/strong>\s*<span>\s*-\s*(\d{1,2}:\d{2})\s*<\/span>\s*<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/g)) {
+      const modulo = textoPlano(m[3]);
+      if (modulo) sesiones.push({ dia, inicio: m[1].padStart(5, '0'), fin: m[2].padStart(5, '0'), modulo });
+    }
+  }
+  return sesiones;
+}
+
+// Módulos con su profesor: [{ modulo, profesor }].
+export function modulosYProfesores(html) {
+  const cuerpo = /<table class="imc-materias-tabla"[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1];
+  if (!cuerpo) throw new WebFamiliaError('No se ha encontrado la lista de módulos en Web Família: puede que la web haya cambiado.');
+  return cuerpo.split(/<tr\b/).slice(1).map((fila) => ({
+    modulo: textoPlano(/<td[^>]*>\s*<p>([\s\S]*?)<\/p>/.exec(fila)?.[1] ?? ''),
+    profesor: textoPlano(/class="imc-profesor-nombre">([\s\S]*?)<\/p>/.exec(fila)?.[1] ?? ''),
+  })).filter((m) => m.modulo);
+}
+
 // ---------- Uso ----------
 
-// Entra, lee las faltas del curso, las comunicaciones y la agenda, y cierra la sesión.
-//  - cache: { 'DD/MM/AAAA': { firma, sesiones } } de la vez anterior: los días sin cambios no se vuelven a pedir.
-//  - pedirTextoAgenda(item) -> true si hay que leer el texto de ese aviso de la agenda (solo los nuevos).
-// Devuelve { sesiones: [{ fecha, modulo, inicio, fin, justificada }], cache, comunicaciones, agenda }.
-// Si fallan las comunicaciones o la agenda, se devuelven en null y las faltas siguen valiendo.
-export async function leerWebFamilia(usuario, contrasenya, { cache = {}, pedirTextoAgenda = () => false } = {}) {
+async function entrar(usuario, contrasenya) {
   const s = new Sesion();
   await s.pedir('login_wf');
   await s.pedir('main_wf', { form: { documento: usuario, contrasenya, idioma: 'C', loginParam: '' } });
@@ -194,8 +228,33 @@ export async function leerWebFamilia(usuario, contrasenya, { cache = {}, pedirTe
   if (!matricula) {
     throw new WebFamiliaError('Web Família no acepta ese usuario o contraseña. Comprueba que entras con ellos en familia.edu.gva.es.', 'credenciales');
   }
+  await s.pedir(matricula); // elige la matrícula en la sesión: lo que se pida después es de ella
+  return { s, grupo: grupoDeMatricula(inicio) };
+}
+
+async function leerHorarioEnSesion(s, grupo) {
+  return { grupo, sesiones: horarioSemanal(await s.pedir('alumno_horarios_wf')), modulos: modulosYProfesores(await s.pedir('alumno_materias_wf')) };
+}
+
+// Solo el horario: { grupo: '2 GS DAW', sesiones, modulos }. Para el botón del editor de grupos.
+export async function leerHorario(usuario, contrasenya) {
+  const { s, grupo } = await entrar(usuario, contrasenya);
   try {
-    await s.pedir(matricula);
+    return await leerHorarioEnSesion(s, grupo);
+  } finally {
+    await s.pedir('logout_wf?tipo=out').catch(() => {});
+  }
+}
+
+// Entra, lee las faltas del curso, las comunicaciones y la agenda, y cierra la sesión.
+//  - cache: { 'DD/MM/AAAA': { firma, sesiones } } de la vez anterior: los días sin cambios no se vuelven a pedir.
+//  - pedirTextoAgenda(item) -> true si hay que leer el texto de ese aviso de la agenda (solo los nuevos).
+//  - conHorario: leer también el horario y los módulos (para poner grupo a quien no lo tiene).
+// Devuelve { sesiones: [{ fecha, modulo, inicio, fin, justificada }], cache, comunicaciones, agenda, horario }.
+// Si fallan las comunicaciones, la agenda o el horario, se devuelven en null y las faltas siguen valiendo.
+export async function leerWebFamilia(usuario, contrasenya, { cache = {}, pedirTextoAgenda = () => false, conHorario = false } = {}) {
+  const { s, grupo } = await entrar(usuario, contrasenya);
+  try {
     const nuevaCache = {};
     for (const { dia, firma } of diasConFaltas(await s.pedir('alumno_avisos_wf?tipo=fa'))) {
       nuevaCache[dia] = cache[dia]?.firma === firma
@@ -211,8 +270,12 @@ export async function leerWebFamilia(usuario, contrasenya, { cache = {}, pedirTe
       ags = agenda(await s.pedir('alumno_avisos_wf?tipo=ag'));
       for (const a of ags) if (pedirTextoAgenda(a)) a.texto = textoAgenda(await s.pedir(`alumno_avisos_wf?tipo=ag&agenda_id=${a.id}`));
     } catch (e) { console.error('Web Família, agenda:', e.message); }
+    let horario = null;
+    if (conHorario) {
+      try { horario = await leerHorarioEnSesion(s, grupo); } catch (e) { console.error('Web Família, horario:', e.message); }
+    }
 
-    return { sesiones, cache: nuevaCache, comunicaciones: coms, agenda: ags };
+    return { sesiones, cache: nuevaCache, comunicaciones: coms, agenda: ags, horario };
   } finally {
     await s.pedir('logout_wf?tipo=out').catch(() => {});
   }

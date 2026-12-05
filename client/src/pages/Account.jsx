@@ -107,8 +107,9 @@ function Grupo({ user, setUser }) {
           {grupos?.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}
         </select>
       </label>
-      {grupos && !grupos.length && <p className="sub">Todavía no hay grupos. Pide a un administrador que añada el tuyo.</p>}
-      {grupos?.length > 0 && !user.group && <p className="sub">¿No aparece tu grupo? Pide a un administrador de la app que lo añada.</p>}
+      {grupos && !user.group && (
+        <p className="sub">¿No aparece tu grupo? {user.hayWebFamilia ? 'Se pondrá solo en la próxima sincronización con Web Família.' : 'Conecta Web Família (más abajo) y se pondrá solo, con tu horario.'}</p>
+      )}
 
       {user.group && asignaturas.length > 0 && (
         <>
@@ -189,8 +190,12 @@ function WebFamilia({ user, setUser }) {
     try {
       const { perfil, resultado: r } = await api.conectarWebFamilia(f.get('usuario'), f.get('contrasenya'));
       setUser(perfil);
+      if (r.grupo) recargarHorario(); // se le ha puesto grupo: hay horario nuevo
       setAbierto(false);
-      setEstado({ enviando: false, error: '', ok: `✓ Conectado. Se han traído ${r.sesiones} ${r.sesiones === 1 ? 'sesión' : 'sesiones'} de falta (${r.dias} ${r.dias === 1 ? 'día' : 'días'}).` });
+      const grupo = r.grupo
+        ? ` Te hemos puesto en el grupo «${r.grupo.nombre}»${r.grupo.creado ? ', creado con tu horario de Web Família' : ''}.`
+        : '';
+      setEstado({ enviando: false, error: '', ok: `✓ Conectado. Se han traído ${r.sesiones} ${r.sesiones === 1 ? 'sesión' : 'sesiones'} de falta (${r.dias} ${r.dias === 1 ? 'día' : 'días'}).${grupo}` });
     } catch (err) {
       setEstado({ enviando: false, error: err.message, ok: '' });
     }

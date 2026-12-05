@@ -6,7 +6,8 @@
 //  - Las faltas apuntadas a mano de esa asignatura ese día se borran: la oficial las sustituye.
 import { prisma } from '../lib/prisma.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
-import { leerWebFamilia, WebFamiliaError } from './cliente.js';
+import { leerWebFamilia, leerHorario, WebFamiliaError } from './cliente.js';
+import { grupoDesdeWebFamilia } from './horario.js';
 import { avisarFaltas } from '../notify/faltas.js';
 import { avisarMensajes, agendaConocida } from '../notify/mensajes.js';
 
@@ -73,16 +74,43 @@ async function guardar(userId, sesiones) {
   };
 }
 
-// Lee Web Família y lo aplica todo: faltas, memoria de días y avisos de mensajes.
+// Pone grupo a quien no lo tiene, con el horario de Web Família: si ya hay un grupo con el nombre de su
+// matrícula ("2 GS DAW"), entra en ese; si no, se crea uno nuevo con su horario. Los grupos que ya
+// existen nunca se modifican. Devuelve { nombre, creado } o null si no había nada que hacer.
+async function ponerGrupo(userId, horario) {
+  if (!horario) return null;
+  const nombre = horario.grupo || 'Mi grupo';
+  const buscar = () => prisma.group.findFirst({ where: { nombre: { equals: nombre, mode: 'insensitive' } }, select: { id: true, nombre: true } });
+  let grupo = await buscar();
+  let creado = false;
+  if (!grupo) {
+    const datos = grupoDesdeWebFamilia(horario);
+    try {
+      grupo = await prisma.group.create({ data: { nombre, datos }, select: { id: true, nombre: true } });
+      creado = true;
+    } catch (e) {
+      if (e.code !== 'P2002') throw e;
+      grupo = await buscar(); // otro alumno del mismo grupo lo creó justo a la vez
+    }
+  }
+  // Solo si sigue sin grupo (no pisar uno elegido mientras tanto).
+  const r = await prisma.user.updateMany({ where: { id: userId, groupId: null }, data: { groupId: grupo.id } });
+  return r.count ? { nombre: grupo.nombre, creado } : null;
+}
+
+// Lee Web Família y lo aplica todo: grupo (si no tiene), faltas, memoria de días y avisos de mensajes.
 // Solo se lee el texto de los avisos de la agenda nuevos y recientes (los viejos no se notifican).
 async function leerYGuardar(userId, usuario, contrasenya, cache) {
-  const conocidas = await agendaConocida(userId);
+  const [conocidas, u] = await Promise.all([agendaConocida(userId), prisma.user.findUnique({ where: { id: userId }, select: { groupId: true } })]);
   const hace14dias = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString().slice(0, 10);
   const r = await leerWebFamilia(usuario, contrasenya, {
     cache: cache ?? {},
     pedirTextoAgenda: (a) => !conocidas.has(a.id) && a.fecha >= hace14dias,
+    conHorario: !u.groupId,
   });
-  const resultado = await guardar(userId, r.sesiones);
+  // El grupo va antes que las faltas: las faltas se emparejan con su horario.
+  const grupo = await ponerGrupo(userId, r.horario).catch((e) => { console.error('Grupo desde Web Família:', e?.message); return null; });
+  const resultado = { ...(await guardar(userId, r.sesiones)), grupo };
   await avisarMensajes(userId, r.comunicaciones, r.agenda).catch((e) => console.error('Avisos de mensajes:', e?.message));
   return { resultado, cache: r.cache };
 }
@@ -132,4 +160,16 @@ export function syncWebFamilia(userId) {
 export async function estadoWebFamilia(userId) {
   const c = await prisma.credencialWebFamilia.findUnique({ where: { userId }, select: { ultimaSync: true, error: true, rechazada: true } });
   return c ? { conectada: true, ...c } : { conectada: false };
+}
+
+// Para el editor de grupos (administradores): el horario de Web Família de quien lo pide, ya convertido
+// al formato de un grupo, para revisarlo y guardarlo. No guarda nada.
+export function grupoDesdeMiWebFamilia(userId) {
+  return exclusivo(userId, async () => {
+    const cred = await prisma.credencialWebFamilia.findUnique({ where: { userId } });
+    if (!cred) throw new WebFamiliaError('Conecta primero tu Web Família en Mi cuenta.', 'credenciales');
+    if (cred.rechazada) throw new WebFamiliaError('Web Família no aceptó tu contraseña la última vez. Vuelve a conectarla en Mi cuenta.', 'credenciales');
+    const horario = await leerHorario(decrypt(cred.usuarioEnc), decrypt(cred.claveEnc));
+    return { nombre: horario.grupo ?? '', datos: grupoDesdeWebFamilia(horario) };
+  });
 }
