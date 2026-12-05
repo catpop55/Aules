@@ -6,7 +6,9 @@
 //  - Las faltas apuntadas a mano de esa asignatura ese día se borran: la oficial las sustituye.
 import { prisma } from '../lib/prisma.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
-import { leerFaltas, WebFamiliaError } from './cliente.js';
+import { leerWebFamilia, WebFamiliaError } from './cliente.js';
+import { avisarFaltas } from '../notify/faltas.js';
+import { avisarMensajes, agendaConocida } from '../notify/mensajes.js';
 
 export class SyncWebFamiliaEnCursoError extends Error {}
 const enCurso = new Set(); // userId: evita dos sincronizaciones a la vez del mismo alumno
@@ -47,7 +49,8 @@ function agrupar(datos, sesiones) {
 
 async function guardar(userId, sesiones) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { group: { select: { datos: true } } } });
-  const faltas = agrupar(u.group?.datos, sesiones);
+  const datos = u.group?.datos;
+  const faltas = agrupar(datos, sesiones);
   const aFecha = (f) => new Date(`${f}T00:00:00Z`);
   const confirmadas = faltas.filter((f) => f.asignatura);
 
@@ -58,12 +61,30 @@ async function guardar(userId, sesiones) {
       where: { userId, origen: 'MANUAL', OR: confirmadas.map((f) => ({ fecha: aFecha(f.fecha), asignatura: f.asignatura })) },
     }),
   ]);
+  // Avisos push (faltas nuevas, justificadas, cerca del límite). Un fallo aquí no estropea la sincronización.
+  const nombreDe = (ses) => datos?.asignaturas?.[emparejar(datos, ses).asignatura]?.corto ?? ses.modulo;
+  await avisarFaltas(userId, sesiones, nombreDe).catch((e) => console.error('Avisos de faltas:', e?.message));
+
   return {
     sesiones: sesiones.length,
     dias: new Set(sesiones.map((s) => s.fecha)).size,
     sinAsignar: faltas.filter((f) => !f.asignatura).reduce((n, f) => n + f.sesiones, 0),
     manualesSustituidas: confirmadas.length ? manuales.count : 0,
   };
+}
+
+// Lee Web Família y lo aplica todo: faltas, memoria de días y avisos de mensajes.
+// Solo se lee el texto de los avisos de la agenda nuevos y recientes (los viejos no se notifican).
+async function leerYGuardar(userId, usuario, contrasenya, cache) {
+  const conocidas = await agendaConocida(userId);
+  const hace14dias = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const r = await leerWebFamilia(usuario, contrasenya, {
+    cache: cache ?? {},
+    pedirTextoAgenda: (a) => !conocidas.has(a.id) && a.fecha >= hace14dias,
+  });
+  const resultado = await guardar(userId, r.sesiones);
+  await avisarMensajes(userId, r.comunicaciones, r.agenda).catch((e) => console.error('Avisos de mensajes:', e?.message));
+  return { resultado, cache: r.cache };
 }
 
 async function exclusivo(userId, fn) {
@@ -75,11 +96,12 @@ async function exclusivo(userId, fn) {
 // Conectar: comprueba usuario y contraseña leyendo las faltas; si entra, guarda las credenciales cifradas.
 export function conectarWebFamilia(userId, usuario, contrasenya) {
   return exclusivo(userId, async () => {
-    const sesiones = await leerFaltas(usuario, contrasenya); // lanza WebFamiliaError si no entra
+    // Primero se comprueba que entra (lanza WebFamiliaError si no); solo entonces se guardan las credenciales.
+    const { resultado, cache } = await leerYGuardar(userId, usuario, contrasenya, null);
     const ahora = new Date();
-    const datos = { usuarioEnc: encrypt(usuario), claveEnc: encrypt(contrasenya), ultimaSync: ahora, ultimoIntento: ahora, error: null, rechazada: false };
+    const datos = { usuarioEnc: encrypt(usuario), claveEnc: encrypt(contrasenya), ultimaSync: ahora, ultimoIntento: ahora, error: null, rechazada: false, cache };
     await prisma.credencialWebFamilia.upsert({ where: { userId }, create: { userId, ...datos }, update: datos });
-    return guardar(userId, sesiones);
+    return resultado;
   });
 }
 
@@ -91,9 +113,9 @@ export function syncWebFamilia(userId) {
     if (cred.rechazada) throw new WebFamiliaError('Web Família no aceptó tu contraseña la última vez. Vuelve a conectarla en Mi cuenta.', 'credenciales');
     const ahora = new Date();
     try {
-      const r = await guardar(userId, await leerFaltas(decrypt(cred.usuarioEnc), decrypt(cred.claveEnc)));
-      await prisma.credencialWebFamilia.update({ where: { userId }, data: { ultimaSync: ahora, ultimoIntento: ahora, error: null } });
-      return r;
+      const { resultado, cache } = await leerYGuardar(userId, decrypt(cred.usuarioEnc), decrypt(cred.claveEnc), cred.cache);
+      await prisma.credencialWebFamilia.update({ where: { userId }, data: { ultimaSync: ahora, ultimoIntento: ahora, error: null, cache } });
+      return resultado;
     } catch (e) {
       const mensaje = e instanceof WebFamiliaError ? e.message : 'Error inesperado al sincronizar con Web Família.';
       if (!(e instanceof WebFamiliaError)) console.error('Sync Web Família:', e?.message); // nunca las credenciales

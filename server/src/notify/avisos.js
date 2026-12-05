@@ -8,6 +8,7 @@
 //   task-7d, task-3d, task-1d, task-0d  -> entregas (según Settings.reminderDays)
 //   exam-7d, ...                         -> exámenes
 //   daily                                -> resumen del día (Settings.dailyDigestAt)
+//   falta-nueva, falta-justificada, falta-80, falta-100 -> faltas de Web Família (ver notify/faltas.js)
 import { prisma } from '../lib/prisma.js';
 import { enviarAUsuario, pushActivo } from '../lib/push.js';
 import { claveDiaMadrid, diasEntre, horaMadrid, inicioDiaMadrid, inicioDiaSiguienteMadrid } from '../lib/dates.js';
@@ -28,7 +29,7 @@ function cuando(fecha, dias) {
 }
 
 // Intenta reservar un aviso. Devuelve false si ya se había enviado antes.
-async function reservar(userId, kind, targetKey) {
+export async function reservar(userId, kind, targetKey) {
   try {
     await prisma.notification.create({ data: { userId, kind, targetKey } });
     return true;
@@ -39,7 +40,7 @@ async function reservar(userId, kind, targetKey) {
 }
 
 // Si el envío no llegó a ningún dispositivo, liberamos la reserva para reintentarlo en el próximo tick.
-async function liberar(userId, reservas) {
+export async function liberar(userId, reservas) {
   await prisma.notification.deleteMany({
     where: { userId, OR: reservas.map(({ kind, targetKey }) => ({ kind, targetKey })) },
   });

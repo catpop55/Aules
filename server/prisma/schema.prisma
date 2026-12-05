@@ -221,5 +221,6 @@ model CredencialWebFamilia {
   ultimoIntento DateTime? // último intento (bien o mal): para no reintentar en cada tick
   error         String? // error del último intento, para enseñarlo
   rechazada     Boolean   @default(false) // Web Família no aceptó la contraseña: no se reintenta solo (evita bloqueos)
+  cache         Json? // días de faltas ya leídos { "DD/MM/AAAA": { firma, sesiones } }: los que no cambian no se vuelven a pedir
   updatedAt     DateTime  @updatedAt
 }

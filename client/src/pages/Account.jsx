@@ -210,7 +210,12 @@ function WebFamilia({ user, setUser }) {
     <section className="tarjeta">
       <h2><UserX size={18} className="ico" aria-hidden="true" /> Web Família</h2>
       <p className={user.hayWebFamilia ? 'estado-ok' : 'estado-mal'}>
-        {user.hayWebFamilia ? '● Conectada: tus faltas oficiales se sincronizan solas' : '● No conectada: las faltas se apuntan a mano'}
+        {user.hayWebFamilia ? '● Conectada' : '● No conectada: las faltas se apuntan a mano'}
+      </p>
+      <p className="sub">
+        {user.hayWebFamilia
+          ? 'Cada 2 horas (de 7:00 a 22:00) se traen tus faltas oficiales y te avisa al móvil de faltas nuevas o justificadas, de si te acercas al límite y de los mensajes nuevos de tus profesores y del centro.'
+          : 'Conéctala para tener tus faltas oficiales y recibir en el móvil los mensajes de tus profesores y del centro.'}
       </p>
       {estado.ok && <p className="aviso">{estado.ok}</p>}
       {estado.error && !abierto && <p className="error" role="alert">{estado.error}</p>}
@@ -223,7 +228,7 @@ function WebFamilia({ user, setUser }) {
       {abierto && (
         <form className="formulario" onSubmit={enviar}>
           <p className="sub">
-            Para traer tus faltas cada pocas horas, la app guarda tu usuario y tu contraseña de Web Família <strong>cifrados</strong> en el servidor
+            Para traer tus faltas y mensajes cada pocas horas, la app guarda tu usuario y tu contraseña de Web Família <strong>cifrados</strong> en el servidor
             (Web Família no ofrece otra forma). Nunca se muestran ni se envían a nadie más que a familia.edu.gva.es, y puedes borrarlos
             cuando quieras con «Desconectar». Usa una contraseña que no repitas en otros sitios.
           </p>

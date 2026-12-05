@@ -8,9 +8,14 @@
 //   GET  alumno_matricula_wf?alumno_id&matricula_id -> elige esa matrícula en la sesión
 //   GET  alumno_avisos_wf?tipo=fa                 -> lista de días con faltas
 //   GET  alumno_avisos_wf?tipo=fa&fecha_id=DD/MM/AAAA -> sesiones de ese día (módulo, hora, justificada)
+//   GET  alumno_avisos_wf?tipo=cm&cargado=true    -> comunicaciones de los profesores (todo en la lista)
+//   GET  alumno_avisos_wf?tipo=ag                 -> agenda del centro (títulos)
+//   GET  alumno_avisos_wf?tipo=ag&agenda_id=N     -> texto de un aviso de la agenda
 //   GET  logout_wf?tipo=out                       -> cierra la sesión
+// Leer las comunicaciones NO las marca como leídas: eso lo hace la web con otra petición aparte
+// (alumno_avisos_wf?comunicaciones_id=...), que aquí nunca se hace.
 //
-// Si la Conselleria cambia el diseño de la web, leerFaltas() lanza WebFamiliaError con un mensaje claro
+// Si la Conselleria cambia el diseño de la web, leerWebFamilia() lanza WebFamiliaError con un mensaje claro
 // en vez de devolver datos incompletos.
 
 const BASE = 'https://familia.edu.gva.es/wf-front/myitaca/';
@@ -94,14 +99,23 @@ export function enlaceMatricula(html) {
   return m ? m[1].replace(/&amp;/g, '&') : null;
 }
 
-// Días con faltas: ["11/11/2026", ...] (formato de la web).
+// Días con faltas: [{ dia: "11/11/2026", firma }]. La firma (estado + nº de sesiones) cambia si el día
+// cambia (nueva falta, justificación...): si no cambia, no hace falta volver a pedir su detalle.
 export function diasConFaltas(html) {
   if (!/imc-listado-faltas/.test(html)) {
     // Sin faltas puede que no haya lista; si tampoco está la estructura de la página, la web ha cambiado.
     if (/alumno_av_faltas_wf/.test(html) || /imc-contenido/.test(html)) return [];
     throw new WebFamiliaError('No se ha encontrado la lista de faltas en Web Família: puede que la web haya cambiado.');
   }
-  return [...new Set([...html.matchAll(/tipo=fa&(?:amp;)?fecha_id=(\d{2}\/\d{2}\/\d{4})/g)].map((m) => m[1]))];
+  const dias = new Map();
+  for (const li of html.split(/<li\b/).slice(1)) {
+    const dia = /tipo=fa&(?:amp;)?fecha_id=(\d{2}\/\d{2}\/\d{4})/.exec(li)?.[1];
+    if (!dia || dias.has(dia)) continue;
+    const clase = /^[^>]*class=["']([^"']*)["']/.exec(li)?.[1] ?? '';
+    const num = /bt-av-falta-num">\s*(\d+)/.exec(li)?.[1] ?? '?';
+    dias.set(dia, { dia, firma: `${clase.trim()}|${num}` });
+  }
+  return [...dias.values()];
 }
 
 // Sesiones de un día. Cada bloque de la página va precedido de un comentario de la plantilla
@@ -133,11 +147,45 @@ export function sesionesDelDia(html, fechaWeb) {
   return sesiones;
 }
 
+const aFechaISO = (web) => { const [d, m, a] = web.split('/'); return `${a}-${m}-${d}`; };
+// Texto con saltos de línea (los <br> de los mensajes).
+const textoConSaltos = (html) => textoPlano(html.replace(/<br\s*\/?>/gi, '\u2028')).replace(/\s*\u2028\s*/g, '\n').trim();
+
+// Comunicaciones de los profesores: [{ id, fecha: '2026-11-25', hora: '10:38', de, modulo, asunto, mensaje }].
+export function comunicaciones(html) {
+  if (!/imc-comunicaciones-lista|imc-contenido/.test(html)) throw new WebFamiliaError('No se han encontrado las comunicaciones en Web Família: puede que la web haya cambiado.');
+  return html.split(/<li class="imc-co-entrada"/).slice(1).map((li) => {
+    const id = /data-id="(\d+)"/.exec(li)?.[1];
+    const fecha = /imc-co-fecha-span">\s*(\d{2}\/\d{2}\/\d{4})\s*<\/span>\s*(\d{1,2}:\d{2})?/.exec(li);
+    const ems = [...(/imc-co-para-de">([\s\S]*?)<\/p>/.exec(li)?.[1] ?? '').matchAll(/<em>([\s\S]*?)<\/em>/g)].map((m) => textoPlano(m[1]));
+    const asunto = /imc-co-asunto">[\s\S]*?<strong>([\s\S]*?)<\/strong>/.exec(li)?.[1];
+    const mensaje = /imc-co-mensaje">([\s\S]*?)<\/p>/.exec(li)?.[1];
+    if (!id || !fecha) return null;
+    return {
+      id, fecha: aFechaISO(fecha[1]), hora: fecha[2] ?? null, de: ems[0] ?? '', modulo: ems[1] ?? '',
+      asunto: asunto ? textoPlano(asunto) : '', mensaje: mensaje ? textoConSaltos(mensaje) : '',
+    };
+  }).filter(Boolean);
+}
+
+// Agenda del centro (lista): [{ id, fecha: '2026-12-03', titulo }].
+export function agenda(html) {
+  if (!/imc-listado-agenda|imc-contenido/.test(html)) throw new WebFamiliaError('No se ha encontrado la agenda en Web Família: puede que la web haya cambiado.');
+  return [...html.matchAll(/agenda_id=(\d+)["'][^>]*>\s*<span>\s*(\d{2}\/\d{2}\/\d{4})\s*<\/span>\s*<strong>([\s\S]*?)<\/strong>/g)]
+    .map((m) => ({ id: m[1], fecha: aFechaISO(m[2]), titulo: textoPlano(m[3]) }));
+}
+
+// Texto de un aviso de la agenda.
+export const textoAgenda = (html) => textoConSaltos(/class="imc-av-detalle">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '');
+
 // ---------- Uso ----------
 
-// Entra, lee todas las faltas del curso y cierra la sesión.
-// Devuelve [{ fecha: '2026-11-10', modulo, inicio: '19:10', fin: '20:05', justificada }].
-export async function leerFaltas(usuario, contrasenya) {
+// Entra, lee las faltas del curso, las comunicaciones y la agenda, y cierra la sesión.
+//  - cache: { 'DD/MM/AAAA': { firma, sesiones } } de la vez anterior: los días sin cambios no se vuelven a pedir.
+//  - pedirTextoAgenda(item) -> true si hay que leer el texto de ese aviso de la agenda (solo los nuevos).
+// Devuelve { sesiones: [{ fecha, modulo, inicio, fin, justificada }], cache, comunicaciones, agenda }.
+// Si fallan las comunicaciones o la agenda, se devuelven en null y las faltas siguen valiendo.
+export async function leerWebFamilia(usuario, contrasenya, { cache = {}, pedirTextoAgenda = () => false } = {}) {
   const s = new Sesion();
   await s.pedir('login_wf');
   await s.pedir('main_wf', { form: { documento: usuario, contrasenya, idioma: 'C', loginParam: '' } });
@@ -148,10 +196,23 @@ export async function leerFaltas(usuario, contrasenya) {
   }
   try {
     await s.pedir(matricula);
-    const dias = diasConFaltas(await s.pedir('alumno_avisos_wf?tipo=fa'));
-    const sesiones = [];
-    for (const dia of dias) sesiones.push(...sesionesDelDia(await s.pedir(`alumno_avisos_wf?tipo=fa&fecha_id=${dia}`), dia));
-    return sesiones;
+    const nuevaCache = {};
+    for (const { dia, firma } of diasConFaltas(await s.pedir('alumno_avisos_wf?tipo=fa'))) {
+      nuevaCache[dia] = cache[dia]?.firma === firma
+        ? cache[dia]
+        : { firma, sesiones: sesionesDelDia(await s.pedir(`alumno_avisos_wf?tipo=fa&fecha_id=${dia}`), dia) };
+    }
+    const sesiones = Object.values(nuevaCache).flatMap((d) => d.sesiones);
+
+    let coms = null;
+    let ags = null;
+    try { coms = comunicaciones(await s.pedir('alumno_avisos_wf?tipo=cm&cargado=true')); } catch (e) { console.error('Web Família, comunicaciones:', e.message); }
+    try {
+      ags = agenda(await s.pedir('alumno_avisos_wf?tipo=ag'));
+      for (const a of ags) if (pedirTextoAgenda(a)) a.texto = textoAgenda(await s.pedir(`alumno_avisos_wf?tipo=ag&agenda_id=${a.id}`));
+    } catch (e) { console.error('Web Família, agenda:', e.message); }
+
+    return { sesiones, cache: nuevaCache, comunicaciones: coms, agenda: ags };
   } finally {
     await s.pedir('logout_wf?tipo=out').catch(() => {});
   }

@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { syncAules } from '../moodle/sync.js';
 import { enviarAvisos } from './avisos.js';
 import { syncWebFamilia } from '../webfamilia/sync.js';
+import { horaMadrid } from '../lib/dates.js';
 
 // Con muchos alumnos, sincronizarlos a todos en un solo tick tardaría demasiado (el cron externo corta a
 // los 30 s). Por eso en cada tick (cada 15 min) solo se sincroniza a los que más tiempo llevan esperando,
@@ -14,14 +15,18 @@ const A_LA_VEZ = 3;
 
 let enCurso = false;
 
-// Web Família: las faltas cambian como mucho una vez al día, así que basta con cada 6 horas. Va en segundo
-// plano y de uno en uno (es una web lenta y no queremos cargarla); no retrasa los avisos ni la respuesta al cron.
-const WF_CADA_MS = 6 * 3600 * 1000;
+// Web Família: cada 2 horas, solo de 7:00 a 22:00 (así un "hoy no hay clase" llega a tiempo y no hay
+// avisos de madrugada). Va en segundo plano y de uno en uno (es una web lenta y no queremos cargarla);
+// no retrasa los avisos ni la respuesta al cron. Los días de faltas sin cambios no se vuelven a pedir.
+const WF_CADA_MS = 2 * 3600 * 1000;
 const WF_MAX_POR_TICK = 5;
+const WF_DESDE = '07:00';
+const WF_HASTA = '22:00';
 let wfEnCurso = false;
 
 async function sincronizarWebFamilia(ahora) {
-  if (wfEnCurso) return;
+  const hora = horaMadrid(ahora);
+  if (wfEnCurso || hora < WF_DESDE || hora >= WF_HASTA) return;
   wfEnCurso = true;
   try {
     const pendientes = await prisma.credencialWebFamilia.findMany({
